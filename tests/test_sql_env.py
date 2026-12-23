@@ -11,11 +11,15 @@ import sql_env
 from sql_env import SQL
 
 
-def ask(env, query):
-    (reply,), _ = env.step(
-        f"<tool_call>{json.dumps({'name': 'sql', 'arguments': {'query': query}})}</tool_call>"
-    )
+def use(env, name, **arguments):
+    call = json.dumps({"name": name, "arguments": arguments})
+    (reply,), reward = env.step(f"<tool_call>{call}</tool_call>")
+    assert reward == 0
     return reply
+
+
+def ask(env, query):
+    return use(env, "sql", query=query)
 
 
 @pytest.mark.parametrize("split", ["train", "test"])
@@ -58,23 +62,13 @@ def test_held_out_schemas_share_no_names_with_training():
     assert train & test == {"id", "name"}
 
 
-def test_the_words_of_the_question_rarely_work_as_sql():
-    """Write the obvious query for `count` questions from the question alone."""
-    solved = total = 0
-    for seed in range(1500):
-        env = SQL(seed, "test")
-        if env.tag != "count":
-            continue
-        things, kind, value = re.fullmatch(
-            r"How many (\w+) have the (.+) (\S+)\?", env.question
-        ).groups()
-        result = ask(
-            env, f"SELECT COUNT(*) FROM {things} WHERE {kind.replace(' ', '_')} = '{value}'"
-        )
-        solved += env.score(result.splitlines()[-1])
-        total += 1
-    assert total > 80
-    assert solved / total < 0.1
+def test_the_obvious_table_name_is_always_wrong():
+    """Otherwise a lucky guess is rewarded and looking at the schema is not worth learning."""
+    for split in ("train", "test"):
+        for seed in range(1000):
+            env = SQL(seed, split)
+            words = {*env.family.thing, *env.family.event}
+            assert not words & {ddl.split()[2] for ddl in env.schema}
 
 
 @pytest.mark.parametrize(
@@ -132,9 +126,10 @@ def test_results_are_short_and_readable():
     assert len(long) <= sql_env.MAX_CHARS + 10
 
 
-def test_pragma_table_info_is_allowed():
+def test_the_schema_tool_shows_the_real_database():
     env = SQL(0)
-    assert env.label in ask(env, f"PRAGMA table_info({env.table})")
+    stored = env.connect().execute("SELECT sql FROM sqlite_master").fetchall()
+    assert use(env, "schema").splitlines() == [ddl for (ddl,) in stored]
 
 
 @pytest.mark.parametrize(
