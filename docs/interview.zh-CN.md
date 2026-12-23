@@ -96,7 +96,7 @@ $B$ 初始化为 0，训练才是从原模型出发。$A$、$B$ 用 float32，�
 checkpointing，每次反向最多 4096 个 token，峰值 1.8 GB。再往下是 logits，每个位置 0.6 MB，所以只算采样 token 的位置
 （[输出](../results/bench.txt)）。
 
-代码：[`def token_logps`](../nanoagentrl.py#L463)，[`set_per_process_memory_fraction`](../nanoagentrl.py#L626)。
+代码：[`def token_logps`](../nanoagentrl.py#L463)，[`set_per_process_memory_fraction`](../nanoagentrl.py#L638)。
 
 ### 13. 速度的瓶颈在哪里？
 

@@ -608,8 +608,20 @@ def save(path: str, params, opt, step: int, minutes: float, cfg: Config) -> None
     os.replace(path + ".tmp", path)  # a killed run never leaves a half-written checkpoint
 
 
+def read_checkpoint(path: str) -> dict:
+    try:
+        ckpt = torch.load(path, map_location="cpu", weights_only=True)
+        return {**ckpt, "config": Config(**ckpt["config"])}
+    except OSError:
+        raise
+    except Exception as e:  # torch.load raises all kinds of errors for a broken file
+        raise UserError(f"{path} is not a checkpoint of this program") from e
+
+
 def restore(path: str, params, opt=None) -> dict:
-    ckpt = torch.load(path, map_location="cpu", weights_only=True)
+    ckpt = read_checkpoint(path)
+    if [p.shape for p in params] != [saved.shape for saved in ckpt["lora"]]:
+        raise UserError(f"{path} was trained with another --model, --rank or --lora_on")
     with torch.no_grad():
         for p, saved in zip(params, ckpt["lora"], strict=True):
             p.copy_(saved)
@@ -714,10 +726,11 @@ def parse_args(argv: list[str]) -> Config:
     args.out = args.out or f"runs/{args.env.rpartition(':')[2].lower()}"
     path = os.path.join(args.out, "last.pt") if args.resume else args.load
     if path:  # a checkpoint knows its settings, so only changes have to be typed again
-        saved = Config(**torch.load(path, map_location="cpu", weights_only=True)["config"])
+        saved = read_checkpoint(path)["config"]
         args = parse(replace(saved, load="", resume=False, eval_only=False, export=""))
-    if min(args.groups, args.group_size, args.rollout_batch) < 1:
-        raise UserError("--groups, --group_size and --rollout_batch must be at least 1")
+    for f in fields(Config):
+        if f.type == "int" and f.name not in ("seed", "steps") and getattr(args, f.name) < 1:
+            raise UserError(f"--{f.name} must be at least 1")
     if args.baseline not in ("group", "batch", "none"):
         raise UserError(f"--baseline is group, batch or none, not {args.baseline}")
     return Config(**vars(args))

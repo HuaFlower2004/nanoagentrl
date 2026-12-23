@@ -110,6 +110,8 @@ def test_a_finished_run_is_not_overwritten(tmp_path, monkeypatch):
         (["--load", "missing.pt"], "missing.pt"),
         (["--max_len", "5"], "max_len"),
         (["--group_size", "0"], "group_size"),
+        (["--eval_n", "0"], "eval_n"),
+        (["--warmup", "0"], "warmup"),
         (["--lora_on", "typo"], "lora_on"),
         (["--baseline", "median"], "baseline"),
     ],
@@ -127,6 +129,20 @@ def test_wilson_interval():
     assert nano.wilson(0, 100)[0] == pytest.approx(0, abs=1e-12)
     assert 0.03 < nano.wilson(0, 100)[1] < 0.04
     assert nano.wilson(100, 100)[1] == pytest.approx(1)
+
+
+def test_a_file_that_is_no_checkpoint_is_reported(tmp_path, monkeypatch):
+    bad = tmp_path / "bad.pt"
+    for content in (b"", b"hello", b"PK"):
+        bad.write_bytes(content)
+        with pytest.raises(SystemExit, match=r"bad\.pt is not a checkpoint"):
+            run(monkeypatch, "--eval_only", "--load", bad)
+
+
+def test_a_checkpoint_with_other_lora_settings_is_reported(tmp_path, monkeypatch):
+    nano.train(smoke(tmp_path, steps=1, eval_n=2))
+    with pytest.raises(SystemExit, match="--rank"):
+        run(monkeypatch, "--eval_only", "--load", tmp_path / "last.pt", "--rank", "3")
 
 
 def test_a_bug_in_an_environment_keeps_its_traceback(tmp_path, monkeypatch):

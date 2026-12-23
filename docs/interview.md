@@ -107,7 +107,7 @@ While sampling, the cache: 112 KB per token and row, so 4.8 GB for 64 rows of 70
 training, the activations: gradient checkpointing and at most 4096 tokens per backward pass keep the peak at 1.8 GB. The logits would
 be next, with 0.6 MB per position, so only the sampled positions get them ([output](../results/bench.txt)).
 
-Code: [`def token_logps`](../nanoagentrl.py#L463), [`set_per_process_memory_fraction`](../nanoagentrl.py#L626).
+Code: [`def token_logps`](../nanoagentrl.py#L463), [`set_per_process_memory_fraction`](../nanoagentrl.py#L638).
 
 ### 13. What limits the speed?
 
