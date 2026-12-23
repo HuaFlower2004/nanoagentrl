@@ -53,7 +53,7 @@ def decoding(model, steps: int = 60) -> None:
     print(f"  starts {sum(e.count for e in profile.key_averages() if e.key in launches)} kernels")
     for batch in (1, 16, 64):
         ids = torch.randint(1000, 5000, (batch, 300 + steps), device="cuda")
-        ids[:, :300] = ids[0, :300]
+        ids[:, :300] = ids[0, :300].clone()
         line = []
         for recorded in (False, True):
             engine = nano.Engine(model, batch, 384)
