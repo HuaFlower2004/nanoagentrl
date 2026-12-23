@@ -208,8 +208,8 @@ $|\rho_t - 1|$ 的平均值，第一步应该接近 0。如果不是，说明采
 
 ## 10. 训练循环
 
-[`def train`](../nanoagentrl.py#L637) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来
-（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L663)），所以中断后接着跑，结果和一口气跑完相同，
+[`def train`](../nanoagentrl.py#L639) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来
+（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L665)），所以中断后接着跑，结果和一口气跑完相同，
 checkpoint 里只需要 LoRA 权重、优化器状态和步数。这一点也有测试。
 
 ## 大规模训练有什么不同

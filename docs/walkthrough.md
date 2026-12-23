@@ -250,8 +250,8 @@ found a way to get the reward without doing the task.
 
 ## 10. The training loop
 
-[`def train`](../nanoagentrl.py#L637) repeats rollout, update, log. Everything random in a step is
-derived from the seed and the number of the step ([`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L663)).
+[`def train`](../nanoagentrl.py#L639) repeats rollout, update, log. Everything random in a step is
+derived from the seed and the number of the step ([`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L665)).
 So a run that was stopped and resumed gives the same result as one that was not, and the checkpoint
 only needs the LoRA weights, the optimizer state and the step. A test checks this.
 
