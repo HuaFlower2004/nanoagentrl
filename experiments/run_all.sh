@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 train() { # name, options
   local name=$1
   shift
-  python nanoagentrl.py --out "runs/$name" "$@"
+  [[ " $* " == *" --resume "* ]] || : > "results/train-$name.txt"
+  python nanoagentrl.py --out "runs/$name" "$@" | tee -a "results/train-$name.txt"
   cp "runs/$name/log.csv" "results/$name.csv"
 }
 evaluate() { # name, options
@@ -21,6 +22,9 @@ evaluate untrained --env sql_env:SQL
 evaluate fewshot1 --env experiments.fewshot:Shots1 --max_len 1000 --rollout_batch 40
 evaluate fewshot2 --env experiments.fewshot:Shots2 --max_len 1300 --rollout_batch 32
 evaluate fewshot4 --env experiments.fewshot:Shots4 --max_len 1800 --rollout_batch 24
+evaluate text1 --env experiments.fewshot:Text1 --max_len 1000 --rollout_batch 40
+evaluate text2 --env experiments.fewshot:Text2 --max_len 1300 --rollout_batch 32
+evaluate text4 --env experiments.fewshot:Text4 --max_len 1800 --rollout_batch 24
 evaluate thinking --env sql_env:SQL --thinking --max_turn_tokens 1200 --max_len 3000 \
   --rollout_batch 14 --eval_n 200
 
@@ -66,6 +70,9 @@ evaluate ab-batch-seed1 --load runs/ab-batch-seed1/last.pt
 evaluate calculator-untrained --env calculator:Calculator
 train calculator --steps 40
 evaluate calculator --load runs/calculator/last.pt
+evaluate staff-untrained --env staff_env:Staff
+train staff --env staff_env:Staff --steps 60
+evaluate staff --load runs/staff/last.pt
 
 # Measurements that the docs quote
 for script in retokenize bench lr_probe prompts; do

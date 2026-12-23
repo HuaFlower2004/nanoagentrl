@@ -2,7 +2,7 @@
 nanoagentrl: train a small LLM to use tools with reinforcement learning, in one file.
 
     python nanoagentrl.py --smoke                              CPU, random tiny model, one minute
-    python nanoagentrl.py --steps 40                           Qwen3-0.6B learns to use a calculator
+    python nanoagentrl.py --steps 30                           Qwen3-0.6B learns to chain tool calls
     python nanoagentrl.py --env sql_env:SQL                    Qwen3-0.6B learns to query databases
     python nanoagentrl.py --eval_only --load runs/sql/last.pt  success rate on held-out tasks
 
@@ -40,7 +40,7 @@ from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer
 
 @dataclass
 class Config:
-    env: str = "calculator:Calculator"  # module:Class
+    env: str = "staff_env:Staff"  # module:Class
     model: str = "Qwen/Qwen3-0.6B"  # "tiny" is a random model that needs no download
     out: str = ""  # for log.csv, samples.txt and last.pt; runs/<class> if not given
     seed: int = 0

@@ -1,11 +1,11 @@
 """
-The quick start: nested arithmetic with a calculator that does one operation per call.
+Nested arithmetic with a calculator that does one operation per call.
 
-    python nanoagentrl.py --steps 40
+    python nanoagentrl.py --env calculator:Calculator --steps 60
 
-A 0.6B model cannot compute ((17 * 44) - 93) * 31 in its head, and at first it calls the calculator
-in the wrong order, copies numbers wrongly or gives up. The test split has other expressions of the
-same kind.
+A 0.6B model cannot compute ((17 * 44) - 93) * 31 in its head. Before training it often sends all
+calls at once, without waiting for the results that the later ones need, or it stops after the first
+call. The test split has other expressions of the same kind.
 """
 
 import random
