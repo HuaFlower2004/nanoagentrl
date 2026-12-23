@@ -2,7 +2,9 @@
 
 Raw logs behind the numbers in the docs. [experiments/run_all.sh](../experiments/run_all.sh) made them, with the code of
 commit c33df40, torch 2.10.0 (CUDA 12.8), transformers 5.4.0 and Python 3.13 on Windows 11, on an RTX 4060 Laptop GPU
-with 8 GB (80 W).
+with 8 GB (80 W). Two files were written later and copied into that version for their runs: `staff_env.py` and the `Text`
+classes of `experiments/fewshot.py`. In that version the calculator was the default environment. The later changes of
+`nanoagentrl.py` are error messages, names and comments.
 
 | file | what it is |
 |---|---|
@@ -26,8 +28,9 @@ over the 64 training episodes of the step. `dead_groups` is the share of questio
 ## Resumed runs
 
 The three `sql-seed*` runs were stopped after step 60, scored on 500 tasks as the reference for the ablations, and then
-continued with `--resume` to step 200. All other runs were not interrupted. A resumed run repeats the steps after its last
-checkpoint, so some steps appear twice in the csv files, and the last row counts.
+continued with `--resume` to step 200. Seed 0 also stopped by itself in steps 80 and 102, because the page file of Windows was
+full ([what-went-wrong.md](../docs/what-went-wrong.md)). All other runs were not interrupted. A resumed run repeats the steps
+after its last checkpoint, so some steps appear twice in the csv files, and the last row counts.
 
 Stopping does not change a run. Everything random in a step comes from the seed and the number of the step, and a test
 compares the two cases on the CPU down to the last bit. On the GPU `pilots/3-plateau.csv` shows it: that run was killed in
