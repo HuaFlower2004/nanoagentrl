@@ -74,7 +74,7 @@ The update then computes log-probs for a sequence that the model never saw:
 | the messages, through the chat template | 0.749 | 7.18% |
 
 The 0.009 is the rounding of bf16: the rollout computes one token at a time with a cache, the update
-computes whole sequences. In float32 the two agree to 1e-4
+computes whole sequences. In float32 the two agree to 2e-5
 ([test_rollout.py](../tests/test_rollout.py)).
 
 ## 4. Attention

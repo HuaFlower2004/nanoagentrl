@@ -63,7 +63,7 @@ messages，更新时重新 tokenize 一遍，这样会出两个问题。[retoken
 | 采样时记下的 token（本仓库） | 0.009 | 0.00% |
 | messages 重新过一遍 chat template | 0.749 | 7.18% |
 
-剩下的 0.009 来自 bf16 的舍入：采样时带着 cache 一个一个算，更新时整条一起算。换成 float32，两边的差在 1e-4 以内
+剩下的 0.009 来自 bf16 的舍入：采样时带着 cache 一个一个算，更新时整条一起算。换成 float32，两边的差在 2e-5 以内
 （[test_rollout.py](../tests/test_rollout.py)）。
 
 ## 4. 注意力
