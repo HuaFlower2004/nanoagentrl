@@ -1,7 +1,7 @@
 """
 nanoagentrl: train a small LLM to use tools with reinforcement learning, in one file.
 
-    python nanoagentrl.py --smoke                              CPU, random tiny model, one minute
+    python nanoagentrl.py --smoke                              CPU, random tiny model, 30 seconds
     python nanoagentrl.py --steps 30                           Qwen3-0.6B learns to chain tool calls
     python nanoagentrl.py --env sql_env:SQL                    Qwen3-0.6B learns to query databases
     python nanoagentrl.py --eval_only --load runs/sql/last.pt  success rate on held-out tasks
@@ -198,8 +198,8 @@ def attention(module, q, k, v, mask, scaling, **_):
 
     Training pads on the right, where causal attention never looks, so it needs no mask.
     Decoding treats query heads that share a key/value head as extra query positions, which reads
-    the cache in place instead of copying it for every head. PyTorch's own grouped-query path is 7x
-    slower where flash attention is not compiled in, as on Windows.
+    the cache in place instead of copying it for every head. PyTorch's own grouped-query path is 6
+    to 14 times slower where flash attention is not compiled in, as on Windows (bench.py).
     """
     B, H, T, D = q.shape
     share = H // k.shape[1]

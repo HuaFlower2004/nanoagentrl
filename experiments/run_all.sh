@@ -74,6 +74,9 @@ evaluate staff-untrained --env staff_env:Staff
 train staff --env staff_env:Staff --steps 60
 evaluate staff --load runs/staff/last.pt
 
+# The memory with half of the rows, for a GPU with 6 GB
+train small-gpu --env sql_env:SQL --rollout_batch 32 --steps 4 --eval_n 32
+
 # Measurements that the docs quote
 for script in retokenize bench lr_probe prompts; do
   python experiments/$script.py | tee results/$script.txt
