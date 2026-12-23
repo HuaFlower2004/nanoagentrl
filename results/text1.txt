@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/text1 --env experiments.fewshot:Text1 --max_len 1000 --rollout_batch 40
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment experiments.fewshot:Text1
+held-out tasks solved: 160/500 = 32.0%, 95% interval 28.1% to 36.2%
+  average 7/45  busiest 0/37  count 20/52  largest 0/65  maximum 45/50  missing 44/59  month 5/53  never 1/40  rows 38/56  total 0/43
+all transcripts are in runs/text1/eval.txt

@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/calculator-untrained --env calculator:Calculator
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+held-out tasks solved: 134/500 = 26.8%, 95% interval 23.1% to 30.8%
+  all 134/500
+all transcripts are in runs/calculator-untrained/eval.txt

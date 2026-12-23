@@ -1,0 +1,25 @@
+$ python experiments/bench.py
+torch 2.10.0+cu128, NVIDIA GeForce RTX 4060 Laptop GPU
+
+attention of one decoding step in 28 layers, 32 rows
+  400 tokens  enable_gqa=True 147.1 ms  repeated keys 46.3 ms  this repo 23.2 ms
+  800 tokens  enable_gqa=True 265.8 ms  repeated keys 64.8 ms  this repo 18.8 ms
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+
+memory
+  weights 1.11 GB, LoRA 0.019 GB, twice that for Adam
+  cache 112 KB per token: 4.81 GB for 64 rows of 704
+
+one decoding step of Qwen3-0.6B with 300 to 360 tokens in the cache
+  starts 2964 kernels
+   1 rows  launched one by one 233 ms  recorded 13 ms
+  16 rows  launched one by one 249 ms  recorded 17 ms
+  64 rows  launched one by one 250 ms  recorded 24 ms
+
+forward and backward pass of the update, sequences of 400 tokens
+  checkpointing on    4096 tokens at once  3285 tokens/s  peak 1.84 GB
+  checkpointing on    8192 tokens at once  3187 tokens/s  peak 2.20 GB
+  checkpointing on   16384 tokens at once  2867 tokens/s  peak 3.23 GB
+  checkpointing off   2048 tokens at once  3044 tokens/s  peak 5.13 GB
+  checkpointing off   4096 tokens at once  out of memory

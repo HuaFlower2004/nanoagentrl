@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/untrained --env sql_env:SQL
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment sql_env:SQL
+held-out tasks solved: 131/500 = 26.2%, 95% interval 22.5% to 30.2%
+  average 10/45  busiest 0/37  count 7/52  largest 1/65  maximum 47/50  missing 28/59  month 1/53  never 0/40  rows 33/56  total 4/43
+all transcripts are in runs/untrained/eval.txt

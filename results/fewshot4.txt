@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/fewshot4 --env experiments.fewshot:Shots4 --max_len 1800 --rollout_batch 24
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment experiments.fewshot:Shots4
+held-out tasks solved: 9/500 = 1.8%, 95% interval 0.9% to 3.4%
+  average 0/45  busiest 0/37  count 1/52  largest 0/65  maximum 0/50  missing 6/59  month 2/53  never 0/40  rows 0/56  total 0/43
+all transcripts are in runs/fewshot4/eval.txt

@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/staff --load runs/staff/last.pt
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment staff_env:Staff
+held-out tasks solved: 500/500 = 100.0%, 95% interval 99.2% to 100.0%
+  managers=0 126/126  managers=1 122/122  managers=2 135/135  managers=3 117/117
+all transcripts are in runs/staff/eval.txt
