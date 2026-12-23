@@ -7,6 +7,7 @@ import pytest
 import torch
 
 import nanoagentrl as nano
+from test_rollout import logps
 
 
 def grads(model, params, episodes, cfg):
@@ -32,7 +33,7 @@ def test_only_sampled_tokens_are_in_the_loss(tiny, episodes, no_clip):
     model, _, params = tiny
     clean = grads(model, params, copy.deepcopy(episodes), no_clip)
     for e in episodes:
-        e.logp = [lp if m else math.nan for lp, m in zip(e.logp, e.mask, strict=True)]
+        e.logp = [lp if m else 1e9 for lp, m in zip(e.logp, e.mask)]
     for a, b in zip(clean, grads(model, params, episodes, no_clip), strict=True):
         assert torch.equal(a, b)
 
@@ -45,13 +46,13 @@ def test_tool_tokens_enter_the_loss_only_in_the_ablation(tiny, episodes, no_clip
     assert max((a - b).abs().max() for a, b in zip(masked, unmasked, strict=True)) > 1e-4
 
 
-def test_padding_does_not_change_logprobs(tiny, episodes, cfg):
+def test_padding_does_not_change_logprobs(tiny, episodes):
     """A short episode scores the same alone and next to the longest one."""
     model, _, _ = tiny
     short, *_, long = sorted(episodes, key=lambda e: len(e.ids))
     assert len(long.ids) > 2 * len(short.ids)
-    alone, _ = nano.token_logps(model, [short], [short.mask], cfg)
-    padded, _ = nano.token_logps(model, [short, long], [short.mask, long.mask], cfg)
+    alone, _ = logps(model, [short])
+    padded, _ = logps(model, [short, long])
     assert (alone - padded[: len(alone)]).abs().max() < 2e-5
 
 
@@ -89,10 +90,9 @@ def test_update_raises_good_episodes_and_lowers_bad_ones(tiny, episodes, cfg):
         e.reward = float(n % cfg.group_size == 0)
 
     def score(e):
-        return nano.token_logps(model, [e], [e.mask], cfg)[0].mean().item()
+        return logps(model, [e])[0].mean().item()
 
     before = [score(e) for e in episodes]
-    cfg.lr = 1e-3
     nano.update(model, torch.optim.AdamW(params, lr=1e-3, weight_decay=0.0), episodes, cfg)
     change = [score(e) - b for e, b in zip(episodes, before, strict=True)]
     good, bad = change[:: cfg.group_size], [c for n, c in enumerate(change) if n % cfg.group_size]
@@ -123,7 +123,9 @@ def test_first_ratio_is_one(tiny, episodes, cfg):
 def test_kl_penalty_measures_the_distance_to_the_model_without_lora(tiny, episodes, cfg):
     model, _, params = tiny
     cfg.kl_coef = 1.0
-    far = nano.update(model, torch.optim.SGD(params, lr=0.0), copy.deepcopy(episodes), cfg)["kl_ref"]
+    far = nano.update(model, torch.optim.SGD(params, lr=0.0), copy.deepcopy(episodes), cfg)[
+        "kl_ref"
+    ]
     with torch.no_grad():
         for p in params[1::2]:
             p.zero_()  # B = 0: LoRA does nothing

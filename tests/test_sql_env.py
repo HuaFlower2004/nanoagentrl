@@ -12,7 +12,9 @@ from sql_env import SQL
 
 
 def ask(env, query):
-    (reply,), _ = env.step(f"<tool_call>{json.dumps({'name': 'sql', 'arguments': {'query': query}})}</tool_call>")
+    (reply,), _ = env.step(
+        f"<tool_call>{json.dumps({'name': 'sql', 'arguments': {'query': query}})}</tool_call>"
+    )
     return reply
 
 
@@ -23,7 +25,13 @@ def test_the_reference_query_finds_the_gold_answer(split):
     for seed in range(400):
         env = SQL(seed, split)
         result = ask(env, env.query)
-        assert env.score(result.splitlines()[-1]) == 1.0, (seed, env.question, env.query, result, env.gold)
+        assert env.score(result.splitlines()[-1]) == 1.0, (
+            seed,
+            env.question,
+            env.query,
+            result,
+            env.gold,
+        )
         seen.add(env.tag)
     assert seen == set(sql_env.QUESTIONS)
 
@@ -57,8 +65,12 @@ def test_the_words_of_the_question_rarely_work_as_sql():
         env = SQL(seed, "test")
         if env.tag != "count":
             continue
-        things, kind, value = re.fullmatch(r"How many (\w+) have the (.+) (\S+)\?", env.question).groups()
-        result = ask(env, f"SELECT COUNT(*) FROM {things} WHERE {kind.replace(' ', '_')} = '{value}'")
+        things, kind, value = re.fullmatch(
+            r"How many (\w+) have the (.+) (\S+)\?", env.question
+        ).groups()
+        result = ask(
+            env, f"SELECT COUNT(*) FROM {things} WHERE {kind.replace(' ', '_')} = '{value}'"
+        )
         solved += env.score(result.splitlines()[-1])
         total += 1
     assert total > 80
@@ -95,7 +107,10 @@ def test_the_model_can_only_read(query, tmp_path, monkeypatch):
 def test_endless_queries_are_stopped():
     env = SQL(0)
     t0 = time.perf_counter()
-    reply = ask(env, "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n")
+    reply = ask(
+        env,
+        "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n",
+    )
     assert reply == "Error: interrupted"
     assert time.perf_counter() - t0 < 2
 
@@ -110,7 +125,10 @@ def test_results_are_short_and_readable():
     assert ask(env, f"SELECT * FROM {table} WHERE id < 0") == "(no rows)"
     assert "NULL" in ask(env, f"SELECT NULL FROM {table} LIMIT 1")
     assert ask(env, "SELECT * FROM nowhere") == "Error: no such table: nowhere"
-    long = ask(env, f"SELECT group_concat(id || id || id || id) FROM {table}, (SELECT 1 UNION SELECT 2 UNION SELECT 3)")
+    long = ask(
+        env,
+        f"SELECT group_concat(id || id || id || id) FROM {table}, (SELECT 1 UNION SELECT 2 UNION SELECT 3)",
+    )
     assert len(long) <= sql_env.MAX_CHARS + 10
 
 

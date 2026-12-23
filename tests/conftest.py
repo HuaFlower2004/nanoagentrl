@@ -19,7 +19,10 @@ class Chatty(nano.Env):
         self.left = self.rng.randint(1, 3)
 
     def words(self, low, high):
-        return " ".join(self.rng.choice(("digits", "again", "7 5", "user")) for _ in range(self.rng.randint(low, high)))
+        return " ".join(
+            self.rng.choice(("digits", "again", "7 5", "user"))
+            for _ in range(self.rng.randint(low, high))
+        )
 
     def step(self, text):
         if self.left == 0:
@@ -30,7 +33,7 @@ class Chatty(nano.Env):
 
 @pytest.fixture
 def cfg():
-    return nano.Config(model="tiny", groups=4, group_size=4, max_len=220, max_turn_tokens=60, lr=1e-2)
+    return nano.Config(model="tiny", groups=4, group_size=4, max_len=220, max_turn_tokens=60)
 
 
 @pytest.fixture(scope="session")

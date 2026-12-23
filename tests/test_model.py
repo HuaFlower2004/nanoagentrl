@@ -26,11 +26,12 @@ def test_only_lora_is_trainable(tiny):
     assert all(p.grad is not None for p in params)
 
 
-def test_lora_off_is_the_untrained_model(tiny, cfg):
+def test_lora_off_is_the_untrained_model(tiny, cfg, monkeypatch):
     model, _, _ = tiny
     original, _ = nano.load_model(cfg, "cpu")
-    with nano.lora_off():
-        assert torch.equal(model(IDS).logits, original(IDS).logits)
+    monkeypatch.setattr(nano.LoRA, "enabled", False)
+    assert torch.equal(model(IDS).logits, original(IDS).logits)
+    monkeypatch.undo()
     assert not torch.allclose(model(IDS).logits, original(IDS).logits, atol=1e-2)
 
 
@@ -84,12 +85,16 @@ TOOL = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
 @pytest.fixture
 def qwen_tok(cfg):
     _, tok = nano.load_model(cfg, "cpu")
-    tok.chat_template = (Path(__file__).parent / "qwen3_chat_template.jinja").read_text(encoding="utf-8")
+    tok.chat_template = (Path(__file__).parent / "qwen3_chat_template.jinja").read_text(
+        encoding="utf-8"
+    )
     return tok
 
 
 def render(tok, messages, **kw):
-    return tok.apply_chat_template(messages, tools=TOOL, enable_thinking=False, tokenize=False, **kw)
+    return tok.apply_chat_template(
+        messages, tools=TOOL, enable_thinking=False, tokenize=False, **kw
+    )
 
 
 def test_the_qwen3_template_rewrites_the_past(qwen_tok):
@@ -101,7 +106,9 @@ def test_the_qwen3_template_rewrites_the_past(qwen_tok):
     assert after.startswith(sampled.replace("<think>\n\n</think>\n\n", ""))
 
 
-@pytest.mark.parametrize("observations", [["7"], ["no rows", "Error: x"], ["ASSISTANT_TEXT <|im_end|>"]])
+@pytest.mark.parametrize(
+    "observations", [["7"], ["no rows", "Error: x"], ["ASSISTANT_TEXT <|im_end|>"]]
+)
 def test_observation_tokens_write_what_the_template_writes(qwen_tok, observations, monkeypatch):
     seen = []
     monkeypatch.setattr(type(qwen_tok), "encode", lambda self, text, **kw: seen.append(text) or [])
@@ -109,5 +116,9 @@ def test_observation_tokens_write_what_the_template_writes(qwen_tok, observation
     results = "".join(f"\n<tool_response>\n{o}\n</tool_response>" for o in observations)
     think = "<think>\n\n</think>\n\n"
     assert seen == [f"\n<|im_start|>user{results}<|im_end|>\n<|im_start|>assistant\n{think}"]
-    full = render(qwen_tok, [ASK, CALL, *({"role": "tool", "content": o} for o in observations)], add_generation_prompt=True)
+    full = render(
+        qwen_tok,
+        [ASK, CALL, *({"role": "tool", "content": o} for o in observations)],
+        add_generation_prompt=True,
+    )
     assert full.endswith(CALL["content"] + "<|im_end|>" + seen[0])

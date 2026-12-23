@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 import torch
+from transformers import AutoModelForCausalLM
 
 import nanoagentrl as nano
 
@@ -26,7 +27,7 @@ def test_smoke_run_learns(tmp_path):
     assert float(log[-2]["reward"]) > 0.9
     assert float(log[-1]["eval"]) > 0.9
     assert float(log[0]["turns"]) < 1 < 1.9 < float(log[-2]["turns"])
-    assert "=== step 0" in (tmp_path / "samples.txt").read_text(encoding="utf-8")
+    assert "held-out, step 0" in (tmp_path / "samples.txt").read_text(encoding="utf-8")
 
 
 def test_resuming_gives_the_same_state_as_never_stopping(tmp_path):
@@ -45,12 +46,37 @@ def test_resuming_gives_the_same_state_as_never_stopping(tmp_path):
     assert [r["reward"] for r in a if r["reward"]] == [r["reward"] for r in b]
 
 
-def test_saved_adapter_reproduces_the_evaluation(tmp_path, capsys):
+def run(monkeypatch, *argv):
+    monkeypatch.setattr("sys.argv", ["nanoagentrl", *map(str, argv)])
+    nano.main()
+
+
+def test_a_checkpoint_can_be_evaluated_and_exported(tmp_path, monkeypatch, capsys):
     nano.train(smoke(tmp_path, steps=12))
     trained = float(rows(tmp_path / "log.csv")[-1]["eval"])
+    assert trained > 0.5
     capsys.readouterr()
-    nano.train(smoke(tmp_path / "eval", eval_only=True, load=str(tmp_path / "last.pt")))
-    assert f"solved {trained:.1%} of 64" in capsys.readouterr().out
+    flags = ("--load", tmp_path / "last.pt", "--out", tmp_path / "eval")
+    run(monkeypatch, *flags, "--eval_only", "--export", tmp_path / "merged")
+    assert f"{round(trained * 64)}/64 = {trained:.1%}" in capsys.readouterr().out
+    transcripts = (tmp_path / "eval" / "eval.txt").read_text(encoding="utf-8")
+    assert transcripts.count("=====") == 64
+
+    # The exported directory is a plain checkpoint: load it without LoRA and compare with the original.
+    merged = AutoModelForCausalLM.from_pretrained(tmp_path / "merged", dtype=torch.float32)
+    model, _ = nano.load_model(nano.SMOKE, "cpu")
+    ids = torch.arange(3, 43)[None]
+    untrained = model(ids).logits
+    nano.restore(tmp_path / "last.pt", nano.add_lora(model, nano.SMOKE))
+    assert (merged(ids).logits - model(ids).logits).abs().max() < 1e-3
+    assert (merged(ids).logits - untrained).abs().max() > 0.1
+
+
+def test_a_finished_run_is_not_overwritten(tmp_path, monkeypatch):
+    (tmp_path / "log.csv").write_text("step\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="already holds a run"):
+        run(monkeypatch, "--model", "tiny", "--env", "tiny:Digits", "--out", tmp_path)
+    assert (tmp_path / "log.csv").read_text(encoding="utf-8") == "step\n"
 
 
 @pytest.mark.parametrize(
@@ -67,9 +93,8 @@ def test_saved_adapter_reproduces_the_evaluation(tmp_path, capsys):
     ],
 )
 def test_mistakes_give_one_clear_sentence(tmp_path, monkeypatch, argv, message):
-    monkeypatch.setattr("sys.argv", ["nanoagentrl", "--smoke", "--out", str(tmp_path / "数据 dir"), *argv])
     with pytest.raises(SystemExit) as error:
-        nano.main()
+        run(monkeypatch, "--smoke", "--out", tmp_path / "数据 dir", *argv)
     assert message in str(error.value)
     assert "\n" not in str(error.value).strip()
 

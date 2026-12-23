@@ -27,14 +27,29 @@ def test_calculator_gold_is_the_value_of_the_expression():
 def test_a_whole_calculator_episode():
     env = nano.Calculator(0)
     env.question, env.gold = "What is (12 + 30) * 2?", 84
-    assert env.step(call('{"name": "calc", "arguments": {"a": 12, "op": "+", "b": 30}}')) == (["42"], 0.0)
-    assert env.step(call('{"name": "calc", "arguments": {"a": 42, "op": "*", "b": 2}}')) == (["84"], 0.0)
+    assert env.step(call('{"name": "calc", "arguments": {"a": 12, "op": "+", "b": 30}}')) == (
+        ["42"],
+        0.0,
+    )
+    assert env.step(call('{"name": "calc", "arguments": {"a": 42, "op": "*", "b": 2}}')) == (
+        ["84"],
+        0.0,
+    )
     assert env.step("The result is 84.") == ([], 1.0)
 
 
 @pytest.mark.parametrize(
     ("answer", "reward"),
-    [("84", 1), ("(12+30)*2 = 84", 1), ("84.0", 1), ("1,084", 0), ("84 or 85", 0), ("", 0), ("no idea", 0), ("-84", 0)],
+    [
+        ("84", 1),
+        ("(12+30)*2 = 84", 1),
+        ("84.0", 1),
+        ("1,084", 0),
+        ("84 or 85", 0),
+        ("", 0),
+        ("no idea", 0),
+        ("-84", 0),
+    ],
 )
 def test_calculator_scores_the_last_number(answer, reward):
     env = nano.Calculator(0)

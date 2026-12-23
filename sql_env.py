@@ -179,8 +179,14 @@ TEST = [
 
 # Unrelated tables, one per database.
 NOISE = {
-    "train": ["staff (id INTEGER, first_name TEXT, salary INTEGER)", "settings (keyword TEXT, setting TEXT)"],
-    "test": ["suppliers (id INTEGER, company TEXT, city TEXT)", "audit_trail (entry INTEGER, message TEXT)"],
+    "train": [
+        "staff (id INTEGER, first_name TEXT, salary INTEGER)",
+        "settings (keyword TEXT, setting TEXT)",
+    ],
+    "test": [
+        "suppliers (id INTEGER, company TEXT, city TEXT)",
+        "audit_trail (entry INTEGER, message TEXT)",
+    ],
 }
 MONTHS = (
     "January February March April May June July August September October November December"
@@ -192,10 +198,26 @@ DATE_FORMATS = {
 }
 MONTH_PATTERNS = {"iso": "{y}-{m:02d}-%", "european": "%/{m:02d}/{y}", "compact": "{y}{m:02d}%"}
 EASY = ("rows", "maximum")  # solved by luck now and then, which is where learning can start
-QUESTIONS = (*EASY, *EASY, "count", "average", "largest", "missing", "total", "month", "never", "busiest")
+QUESTIONS = (
+    *EASY,
+    *EASY,
+    "count",
+    "average",
+    "largest",
+    "missing",
+    "total",
+    "month",
+    "never",
+    "busiest",
+)
 
-ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
-MAX_ROWS, MAX_CHARS = 8, 500
+ALLOWED = {
+    sqlite3.SQLITE_SELECT,
+    sqlite3.SQLITE_READ,
+    sqlite3.SQLITE_FUNCTION,
+    sqlite3.SQLITE_RECURSIVE,
+}
+MAX_ROWS, MAX_CHARS = 8, 600
 
 
 class SQL(Env):
@@ -231,8 +253,13 @@ class SQL(Env):
     def _build(self, rng: random.Random, fam: Family, split: str) -> None:
         self.family = fam
         # Columns: name, category, size, optional attribute; reference, amount, date.
-        pick = {f: rng.choice(getattr(fam, f)) for f in ("table", "label", "kind_col", "size_col", "extra_col")}
-        pick |= {f: rng.choice(getattr(fam, f)) for f in ("event_table", "ref", "amount_col", "date_col")}
+        pick = {
+            f: rng.choice(getattr(fam, f))
+            for f in ("table", "label", "kind_col", "size_col", "extra_col")
+        }
+        pick |= {
+            f: rng.choice(getattr(fam, f)) for f in ("event_table", "ref", "amount_col", "date_col")
+        }
         self.col = pick
         self.date_format = rng.choice(list(DATE_FORMATS))
         case = rng.choice((str.lower, str.upper, str.title))
@@ -243,7 +270,9 @@ class SQL(Env):
             (i, name, case(rng.choice(fam.kinds)), size, None if rng.random() < 0.3 else f"{rng.randint(100, 999)}-{i}")
             for i, (name, size) in enumerate(zip(names, sizes, strict=True), start=1)
         ]  # fmt: skip
-        with_events = rng.sample(range(1, len(names) + 1), round(len(names) * rng.uniform(0.6, 0.9)))
+        with_events = rng.sample(
+            range(1, len(names) + 1), round(len(names) * rng.uniform(0.6, 0.9))
+        )
         months = [divmod(24 * 1000 + rng.randrange(12) + n, 12) for n in range(5)]  # five in a row
         months = [(2023 + y - 2000, m + 1) for y, m in months]
         self.events = [
@@ -295,7 +324,9 @@ class SQL(Env):
             self.query = f"SELECT COUNT(*) FROM {T} WHERE {c['extra_col']} IS NULL"
         elif self.tag == "total":
             name = by_id[rng.choice(events)[1]][1]
-            self.question = f"What is the total {f.amount} of all {f.events} of the {f.thing} {name}?"
+            self.question = (
+                f"What is the total {f.amount} of all {f.events} of the {f.thing} {name}?"
+            )
             self.gold = sum(e[2] for e in events if by_id[e[1]][1] == name)
             self.query = (
                 f"SELECT SUM(e.{c['amount_col']}) FROM {E} e JOIN {T} t ON e.{c['ref']} = t.id "
@@ -330,7 +361,9 @@ class SQL(Env):
         for ddl in self.schema:
             db.execute(ddl)
         fmt = DATE_FORMATS[self.date_format]
-        dated = [(i, ref, amount, fmt.format(y=y, m=m, d=d)) for i, ref, amount, (y, m, d) in self.events]
+        dated = [
+            (i, ref, amount, fmt.format(y=y, m=m, d=d)) for i, ref, amount, (y, m, d) in self.events
+        ]
         db.executemany(f"INSERT INTO {self.col['table']} VALUES (?, ?, ?, ?, ?)", self.things)
         db.executemany(f"INSERT INTO {self.col['event_table']} VALUES (?, ?, ?, ?)", dated)
         db.commit()
@@ -357,7 +390,9 @@ class SQL(Env):
         if not rows:
             return "(no rows)"
         lines = [" | ".join(d[0] for d in cursor.description)]
-        lines += [" | ".join("NULL" if v is None else str(v) for v in row) for row in rows[:MAX_ROWS]]
+        lines += [
+            " | ".join("NULL" if v is None else str(v) for v in row) for row in rows[:MAX_ROWS]
+        ]
         if len(rows) > MAX_ROWS:
             lines.append("... more rows")
         text = "\n".join(lines)
@@ -373,6 +408,11 @@ class SQL(Env):
 
 
 if __name__ == "__main__":
-    task = SQL(int(sys.argv[1]) if len(sys.argv) > 1 else 0, sys.argv[2] if len(sys.argv) > 2 else "train")
-    print("\n".join(task.schema), f"\n\nQ: {task.question}\nSQL: {task.query}\n{task.call('sql', {'query': task.query})}")
+    task = SQL(
+        int(sys.argv[1]) if len(sys.argv) > 1 else 0, sys.argv[2] if len(sys.argv) > 2 else "train"
+    )
+    print(
+        "\n".join(task.schema),
+        f"\n\nQ: {task.question}\nSQL: {task.query}\n{task.call('sql', {'query': task.query})}",
+    )
     print(f"gold: {task.gold}")
