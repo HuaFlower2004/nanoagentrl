@@ -191,7 +191,8 @@ DATE_FORMATS = {
     "compact": "{y}{m:02d}{d:02d}",
 }
 MONTH_PATTERNS = {"iso": "{y}-{m:02d}-%", "european": "%/{m:02d}/{y}", "compact": "{y}{m:02d}%"}
-QUESTIONS = ("count", "average", "largest", "missing", "total", "month", "never", "busiest")
+EASY = ("rows", "maximum")  # solved by luck now and then, which is where learning can start
+QUESTIONS = (*EASY, *EASY, "count", "average", "largest", "missing", "total", "month", "never", "busiest")
 
 ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 MAX_ROWS, MAX_CHARS = 8, 500
@@ -199,11 +200,11 @@ MAX_ROWS, MAX_CHARS = 8, 500
 
 class SQL(Env):
     system = (
-        "You answer questions about a SQLite database you have never seen. Use the sql tool to explore "
-        "it first: SELECT name, sql FROM sqlite_master shows all tables and columns. Look at a few rows "
-        "too, because names, dates and text may be stored in another form than in the question. If a "
-        "query fails or its result looks wrong, fix it and try again. When you know the answer, reply "
-        "with the answer only: one number or one name."
+        "Answer the question with the sql tool. The database is new to you. Always start with the query "
+        "SELECT name, sql FROM sqlite_master to see the tables and their columns. Next, write a query "
+        "that computes the answer. If it gives an error or no rows, check the names and the stored "
+        "values, and try again: text and dates may be stored in another form than in the question. At "
+        "the end, reply with the answer only: one number or one name."
     )
     tools = [
         {
@@ -266,7 +267,15 @@ class SQL(Env):
         kind = rng.choice([t[2] for t in things])
         by_id = {t[0]: t for t in things}
         self.others: list[str] = []  # wrong answers that must not show up next to the right one
-        if self.tag == "count":
+        if self.tag == "rows":
+            self.question = f"How many {f.things} are there?"
+            self.gold = len(things)
+            self.query = f"SELECT COUNT(*) FROM {T}"
+        elif self.tag == "maximum":
+            self.question = f"What is the highest {f.size} of any {f.thing}?"
+            self.gold = max(t[3] for t in things)
+            self.query = f"SELECT MAX({c['size_col']}) FROM {T}"
+        elif self.tag == "count":
             self.question = f"How many {f.things} have the {f.kind} {kind.lower()}?"
             self.gold = sum(t[2] == kind for t in things)
             self.query = f"SELECT COUNT(*) FROM {T} WHERE {c['kind_col']} LIKE '{kind.lower()}'"

@@ -283,7 +283,8 @@ class Engine:
 
     def __init__(self, model, batch: int, max_len: int) -> None:
         c, self.model, self.max_len = model.config, model, max_len
-        shape = (batch, c.num_key_value_heads, max_len, c.head_dim)
+        head_dim = getattr(c, "head_dim", None) or c.hidden_size // c.num_attention_heads
+        shape = (batch, c.num_key_value_heads, max_len, head_dim)
         zeros = lambda: torch.zeros(shape, dtype=model.dtype, device=model.device)
         self.cache = [(zeros(), zeros()) for _ in range(c.num_hidden_layers)]
         self.slots = torch.arange(max_len, device=model.device)
@@ -352,7 +353,9 @@ class LoRA(nn.Module):
         super().__init__()
         self.base, self.scale = base, alpha / rank
         where = {"device": base.weight.device, "dtype": torch.float32}
-        self.A = nn.Parameter(torch.randn(rank, base.in_features, **where) / math.sqrt(rank))
+        # The scale of A multiplies the step size of B. With entries of 0.35 instead of 0.02 the first
+        # optimizer step at lr 3e-4 was enough to destroy the policy (docs/what-went-wrong.md).
+        self.A = nn.Parameter(torch.randn(rank, base.in_features, **where) / math.sqrt(3 * base.in_features))
         self.B = nn.Parameter(torch.zeros(base.out_features, rank, **where))
 
     def forward(self, x):
@@ -436,6 +439,7 @@ def tiny_model():
         num_key_value_heads=2,
         head_dim=16,
         tie_word_embeddings=False,
+        initializer_range=0.2,  # wide enough for LoRA to reach a peaked output distribution
     )
     torch.manual_seed(0)
     return Qwen3ForCausalLM(config), tok
