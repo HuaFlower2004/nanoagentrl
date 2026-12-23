@@ -56,7 +56,7 @@ Code: [`def advantages`](../nanoagentrl.py#L453). Measured: {{AB_BASELINE_TEXT}}
 All its advantages are 0, so it has no gradient. We skip its backward pass but count its tokens in the
 denominator: fewer informative questions should give a smaller step. {{DEAD_TEXT}}
 
-Code: [`live = [`](../nanoagentrl.py#L504), logged as [`dead_groups`](../nanoagentrl.py#L550).
+Code: [`live = [`](../nanoagentrl.py#L504), logged as [`"dead_groups": dead`](../nanoagentrl.py#L550).
 
 ### 7. Do you normalize the loss by tokens or by sequences?
 
@@ -75,7 +75,7 @@ than 20%. The ratio is also the best test of the plumbing. If it is not 1 in the
 and the update disagree about tokens, positions, masks or temperature.
 
 Code: [`ratio = (logp - old_logp).exp()`](../nanoagentrl.py#L524), logged as
-[`ratio_err`](../nanoagentrl.py#L508). Measured: {{RATIO_TEXT}}
+[`sums["ratio_err"]`](../nanoagentrl.py#L542). Measured: {{RATIO_TEXT}}
 
 ### 9. Do you need the KL penalty of the original GRPO?
 
@@ -94,7 +94,8 @@ was dead after one step ([what-went-wrong.md](what-went-wrong.md)). {{AB_RANK_TE
 
 ### 11. How do you choose the learning rate?
 
-Measure how far one step moves the policy before you start a long run. {{LR_TEXT}} Clipping the
+Measure how far one step moves the policy before you start a long run. On our batch one step moves the policy by a KL of 0.003 with
+a learning rate of 1e-4, by 0.11 with 3e-4 and by 0.55 with 1e-3 ([output](../results/lr_probe.txt)). We use 1e-4. Clipping the
 gradient norm does not protect you: Adam divides by the size of the gradient, so a step has the same
 size after clipping.
 
@@ -102,20 +103,24 @@ Code: [lr_probe.py](../experiments/lr_probe.py).
 
 ### 12. What limits the memory?
 
-{{MEMORY_TEXT}}
+While sampling, the cache: 112 KB per token and row, so 4.8 GB for 64 rows of 704 tokens, next to 1.1 GB of weights. While
+training, the activations: gradient checkpointing and at most 4096 tokens per backward pass keep the peak at 1.8 GB. The logits would
+be next, with 0.6 MB per position, so only the sampled positions get them ([output](../results/bench.txt)).
 
 Code: [`def token_logps`](../nanoagentrl.py#L463), [`set_per_process_memory_fraction`](../nanoagentrl.py#L626).
 
 ### 13. What limits the speed?
 
-Starting GPU work, not doing it. {{SPEED_TEXT}}
+Starting GPU work, not doing it. One decoding step starts 2964 kernels. Started from Python one by one this takes about 240 ms, for 1
+row as for 64. Recorded once as a CUDA graph and replayed, it takes 13 ms for 1 row and 24 ms for 64.
 
 Code: [`def feed`](../nanoagentrl.py#L332). Measured: [bench.py](../experiments/bench.py).
 
 ### 14. What if the untrained model never solves a task?
 
 Then every advantage is 0 and nothing is learned, however long you train. RL needs a first success. We had
-this problem: {{COLD_TEXT}}
+this problem: with a single `sql` tool the untrained model solved 9 of 500 tasks. With a second tool that shows the
+schema it solved 131, and training worked at once ([what-went-wrong.md](what-went-wrong.md)).
 
 Code: the two tools of [`class SQL`](../sql_env.py#L291).
 

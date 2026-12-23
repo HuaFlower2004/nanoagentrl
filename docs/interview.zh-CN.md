@@ -49,7 +49,7 @@ padding，也就不需要 padding mask，所有行共用同一组 position id。
 advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但分母仍然算上它们的 token：有用的题少了，这一步的梯度就该小一些。
 {{DEAD_TEXT_ZH}}
 
-代码：[`live = [`](../nanoagentrl.py#L504)，日志里的 [`dead_groups`](../nanoagentrl.py#L550)。
+代码：[`live = [`](../nanoagentrl.py#L504)，日志里的 [`"dead_groups": dead`](../nanoagentrl.py#L550)。
 
 ### 7. loss 是按 token 归一化，还是按序列？
 
@@ -66,7 +66,7 @@ advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但�
 有一处对不上。
 
 代码：[`ratio = (logp - old_logp).exp()`](../nanoagentrl.py#L524)，日志里的
-[`ratio_err`](../nanoagentrl.py#L508)。实测：{{RATIO_TEXT_ZH}}
+[`sums["ratio_err"]`](../nanoagentrl.py#L542)。实测：{{RATIO_TEXT_ZH}}
 
 ### 9. 原版 GRPO 的 KL 惩罚需要吗？
 
@@ -80,30 +80,35 @@ $B$ 初始化为 0，训练才是从原模型出发。$A$、$B$ 用 float32，�
 多少。
 
 代码：[`class LoRA`](../nanoagentrl.py#L220)。实测：$A$ 大了 20 倍，走一步策略就废了
-（[what-went-wrong.md](what-went-wrong.md)）。{{AB_RANK_TEXT_ZH}}
+（[踩过的坑](what-went-wrong.zh-CN.md)）。{{AB_RANK_TEXT_ZH}}
 
 ### 11. 学习率怎么定？
 
-开长跑之前，先量一步更新会让策略变多少。{{LR_TEXT_ZH}}梯度裁剪保护不了你：Adam 会除以梯度的大小，裁剪之后
+开长跑之前，先量一步更新会让策略变多少。在我们的一批数据上，学习率 1e-4 走一步，KL 是 0.003；3e-4 是 0.11；1e-3 是 0.55
+（[输出](../results/lr_probe.txt)），所以用 1e-4。梯度裁剪保护不了你：Adam 会除以梯度的大小，裁剪之后
 步子还是一样大。
 
 代码：[lr_probe.py](../experiments/lr_probe.py)。
 
 ### 12. 显存主要花在哪里？
 
-{{MEMORY_TEXT_ZH}}
+采样时是 cache：每行每个 token 要 112 KB，64 行、每行 704 个 token 就是 4.8 GB，另外权重占 1.1 GB。训练时是激活值：开着 gradient
+checkpointing，每次反向最多 4096 个 token，峰值 1.8 GB。再往下是 logits，每个位置 0.6 MB，所以只算采样 token 的位置
+（[输出](../results/bench.txt)）。
 
 代码：[`def token_logps`](../nanoagentrl.py#L463)，[`set_per_process_memory_fraction`](../nanoagentrl.py#L626)。
 
 ### 13. 速度的瓶颈在哪里？
 
-在启动 GPU 任务，不在计算本身。{{SPEED_TEXT_ZH}}
+在启动 GPU 任务，不在计算本身。解码一步要启动 2964 个 kernel，从 Python 里逐个启动大约要 240 ms，1 行和 64 行都一样。用 CUDA graph 录一次再重放，
+1 行 13 ms，64 行 24 ms。
 
 代码：[`def feed`](../nanoagentrl.py#L332)。实测：[bench.py](../experiments/bench.py)。
 
 ### 14. 如果模型一开始一道题都做不出来呢？
 
-那 advantage 永远是 0，训练多久都没用。RL 需要第一次成功。我们就遇到了：{{COLD_TEXT_ZH}}
+那 advantage 永远是 0，训练多久都没用。RL 需要第一次成功。我们就遇到了：只有一个 `sql` 工具时，没训练过的模型 500 道题只对 9 道；加上一个显示表结构的工具，变成 131 道，训练马上
+就能起步（[踩过的坑](what-went-wrong.zh-CN.md)）。
 
 代码：[`class SQL`](../sql_env.py#L291) 的两个工具。
 
