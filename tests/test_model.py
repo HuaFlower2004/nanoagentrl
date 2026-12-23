@@ -75,7 +75,7 @@ def test_engine_keeps_the_right_rows(tiny):
         assert (logits - model(ids[keep]).logits[:, -1]).abs().max() < 1e-4
 
 
-# ---- chat format: the tiny tokenizer with the official Qwen3 template -------------------------------
+# ---- chat format: the tiny tokenizer with the official Qwen3 template
 
 ASK = {"role": "user", "content": "how many digits"}
 CALL = {"role": "assistant", "content": '<tool_call>\n{"name": "f", "arguments": {}}\n</tool_call>'}

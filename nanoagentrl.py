@@ -1,10 +1,10 @@
 """
 nanoagentrl: train a small LLM to use tools with reinforcement learning, in one file.
 
-    python nanoagentrl.py --smoke                               CPU, tiny random model, under a minute
-    python nanoagentrl.py                                       Qwen3-0.6B learns to use a calculator
-    python nanoagentrl.py --env sql_env:SQL --out runs/sql      Qwen3-0.6B learns to explore a database
-    python nanoagentrl.py --eval_only --load runs/sql/last.pt   success rate on held-out tasks
+    python nanoagentrl.py --smoke                              CPU, random tiny model, one minute
+    python nanoagentrl.py                                      Qwen3-0.6B learns to use a calculator
+    python nanoagentrl.py --env sql_env:SQL --out runs/sql     Qwen3-0.6B learns to query databases
+    python nanoagentrl.py --eval_only --load runs/sql/last.pt  success rate on held-out tasks
 
 One training step:
 
@@ -36,7 +36,7 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer
 
-# ------------------------------------------------------------------------------------ configuration
+# ---- Configuration
 
 
 @dataclass
@@ -82,7 +82,7 @@ class Config:
     smoke: bool = False
 
 
-# -------------------------------------------------- environment: what you write to train on your task
+# ---- Environment: what you write to train on your own task
 
 
 def tool(name: str, description: str, **params: str) -> dict:
@@ -121,7 +121,7 @@ class Env:
         ]
 
     def step(self, text: str) -> tuple[list[str], float]:
-        """Take one finished model turn. Returns tool outputs to go on, or ([], reward) at the end."""
+        """Take one finished model turn. Returns tool outputs to go on, ([], reward) at the end."""
         calls = re.findall(r"<tool_call>(.*?)</tool_call>", text, re.S)
         if not calls:
             return [], self.score(text)
@@ -187,7 +187,7 @@ def load_env(name: str) -> type[Env]:
     return found
 
 
-# ---------------------------------------- chat format: the only two places where text becomes tokens
+# ---- Chat format: the only two places where text becomes tokens
 
 
 def prompt_tokens(tok, env: Env, thinking: bool) -> list[int]:
@@ -204,10 +204,10 @@ def prompt_tokens(tok, env: Env, thinking: bool) -> list[int]:
 def observation_tokens(tok, observations: list[str], thinking: bool) -> list[int]:
     """Tokens between the end-of-turn token the model sampled and the start of its next turn.
 
-    We render a dummy conversation and keep what follows the assistant's text. The model's own turn is
-    never rendered or re-encoded: decode + encode does not always give back the tokens that were
-    sampled, and log-probs of other tokens are log-probs of another trajectory. Cutting right after a
-    special token is safe because no merge crosses it.
+    We render a dummy conversation and keep what follows the assistant's text. The model's own turn
+    is never rendered or re-encoded: decode + encode does not always give back the tokens that were
+    sampled, and log-probs of other tokens are log-probs of another trajectory. Cutting right after
+    a special token is safe because no merge crosses it.
     """
     mark = "ASSISTANT_TEXT"
     dummy = [{"role": "user", "content": "-"}, {"role": "assistant", "content": mark}]
@@ -220,16 +220,16 @@ def observation_tokens(tok, observations: list[str], thinking: bool) -> list[int
     return tok.encode(text.partition(mark)[2].removeprefix(tok.eos_token), add_special_tokens=False)
 
 
-# ------------------------------------------------------------------------------------- model and LoRA
+# ---- Model: attention and LoRA
 
 
 def attention(module, q, k, v, mask, scaling, **_):
     """Grouped-query attention, for training (no mask given) and for decoding with a cache.
 
     Training pads on the right, where causal attention never looks, so it needs no mask.
-    Decoding treats query heads that share a key/value head as extra query positions, which reads the
-    cache in place instead of copying it for every head. PyTorch's own grouped-query path is 7x slower
-    where flash attention is not compiled in, as on Windows.
+    Decoding treats query heads that share a key/value head as extra query positions, which reads
+    the cache in place instead of copying it for every head. PyTorch's own grouped-query path is 7x
+    slower where flash attention is not compiled in, as on Windows.
     """
     B, H, T, D = q.shape
     share = H // k.shape[1]
@@ -248,7 +248,7 @@ AttentionInterface.register("nano", attention)
 
 
 class LoRA(nn.Module):
-    """W x + scale * B A x. W is frozen; A and B are float32 so small updates are not rounded away."""
+    """W x + scale * B A x. W is frozen; A and B are float32 so small updates do not round away."""
 
     enabled = True  # shared by all layers; switching it off gives back the untrained model
 
@@ -257,7 +257,7 @@ class LoRA(nn.Module):
         self.base, self.scale = base, alpha / rank
         like = {"device": base.weight.device, "dtype": torch.float32}
         # B starts at 0, so the first gradient reaches B only, and its effect is proportional to A.
-        # With entries of 0.35 instead of 0.02 one step destroyed the policy (docs/what-went-wrong.md).
+        # With entries of 0.35 instead of 0.02 one step ruined the policy (docs/what-went-wrong.md).
         std = 1 / math.sqrt(3 * base.in_features)
         self.A = nn.Parameter(torch.randn(rank, base.in_features, **like) * std)
         self.B = nn.Parameter(torch.zeros(base.out_features, rank, **like))
@@ -314,16 +314,16 @@ def load_model(cfg: Config, device: str):
     return model.to(device).eval(), tok
 
 
-# --------------------- rollout: multi-turn episodes in one batch, one KV cache from start to end
+# ---- Rollout: multi-turn episodes in one batch, one KV cache from the first to the last token
 
 
 class Engine:
     """Feeds tokens to the model and owns the KV cache. Slot t holds token t of every row.
 
     One decoding step launches about 3000 small GPU kernels, and launching them takes longer than
-    running them. So on CUDA the launches are recorded once (a CUDA graph) and replayed as a unit. A
-    recording has fixed shapes, hence a step reads a window of the cache whose size is a multiple of 64
-    and masks the slots that are not written yet.
+    running them. So on CUDA the launches are recorded once (a CUDA graph) and replayed as a unit.
+    A recording has fixed shapes, hence a step reads a window of the cache whose size is a multiple
+    of 64 and masks the slots that are not written yet.
     """
 
     def __init__(self, model, batch: int, max_len: int) -> None:
@@ -404,23 +404,25 @@ class Episode:
 def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> list[Episode]:
     """Play one episode per env.
 
-    All rows move through the cache in lock step. In slot t a row either has a token already, from its
-    question or from a tool, or it samples one. So rows call tools, read results and stop at different
-    times without waiting for each other, there is no padding, and the whole batch shares its position
-    ids.
+    All rows move through the cache in lock step. In slot t a row either has a token already, from
+    its question or from a tool, or it samples one. So rows call tools, read results and stop at
+    different times without waiting for each other, there is no padding, and position ids are the
+    same for the whole batch.
     """
     episodes = []
     for env in envs:
         ids = prompt_tokens(tok, env, cfg.thinking)
         n = len(ids)
         episodes.append(Episode(env, ids, [0] * n, [math.nan] * n, prompt=n, start=n))
-    # The system prompt and the tool descriptions are the same in every row: compute them once.
-    prefix = os.path.commonprefix([e.ids for e in episodes])
     longest = max(e.prompt for e in episodes)
     if longest >= cfg.max_len:
         raise ValueError(f"max_len={cfg.max_len} is too small for a prompt of {longest} tokens")
-    rows, engine, t = episodes, Engine(model, len(envs), cfg.max_len), len(prefix)
-    logits = engine.feed(torch.tensor([prefix], device=model.device), 0).expand(len(rows), -1)
+    # The system prompt and the tool descriptions are the same in every row: compute them once.
+    same = [len(set(column)) == 1 for column in zip(*(e.ids for e in episodes))]
+    t = [*same, False].index(False)
+    rows, engine = episodes, Engine(model, len(envs), cfg.max_len)
+    prefix = torch.tensor([rows[0].ids[:t]], device=model.device)
+    logits = engine.feed(prefix, 0).expand(len(rows), -1)
 
     while True:
         logp = torch.log_softmax(logits / cfg.temperature, dim=-1)
@@ -475,7 +477,7 @@ def play(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> list
     return [e for b in batches for e in rollout(model, tok, b, cfg, greedy)]
 
 
-# ------------------------------------------------------------- update: advantages, loss, gradient step
+# ---- Update: advantages, loss, gradient step
 
 
 def advantages(rewards: torch.Tensor, cfg: Config) -> torch.Tensor:
@@ -491,8 +493,8 @@ def advantages(rewards: torch.Tensor, cfg: Config) -> torch.Tensor:
 def token_logps(model, ids, row, col, temperature: float):
     """Log-prob and entropy of the tokens at (row, col) of right-padded sequences, without a cache.
 
-    Only these positions go through the output layer. With 151,936 tokens in the vocabulary the logits
-    are the largest tensor in the program, so the backward pass recomputes them in chunks as well.
+    Only these positions go through the output layer. With 151,936 tokens in the vocabulary the
+    logits are the largest tensor in the program, so the backward pass recomputes them in chunks.
     """
     h = model.model(ids, use_cache=False).last_hidden_state[row, col - 1]  # t is predicted at t - 1
 
@@ -512,7 +514,7 @@ def loss_mask(e: Episode, cfg: Config) -> list[int]:
 
 
 def microbatches(episodes: list[Episode], max_tokens: int) -> list[list[Episode]]:
-    """Group episodes of similar length, longest first, so that rows * width stays under max_tokens."""
+    """Group episodes of similar length, longest first, so that rows * width <= max_tokens."""
     batches: list[list[Episode]] = []
     for e in sorted(episodes, key=lambda e: -len(e.ids)):
         if not batches or (len(batches[-1]) + 1) * len(batches[-1][0].ids) > max_tokens:
@@ -527,8 +529,8 @@ def update(model, opt, episodes: list[Episode], cfg: Config) -> dict[str, float]
     for e, a in zip(episodes, advantages(rewards, cfg).flatten().tolist()):
         e.advantage = a
     # If all attempts at a question got the same reward their advantages are 0, and so is their
-    # gradient. Skipping them is free. Their tokens still count in the denominator: fewer informative
-    # questions should give a smaller gradient, not the same gradient from less evidence.
+    # gradient. Skipping them is free. Their tokens still count in the denominator: fewer
+    # informative questions should give a smaller gradient, not the same one from less evidence.
     live = [e for e in episodes if abs(e.advantage) > 1e-6 or cfg.kl_coef > 0]
     n_tokens = sum(sum(loss_mask(e, cfg)) for e in episodes)
     params = opt.param_groups[0]["params"]
@@ -551,8 +553,8 @@ def update(model, opt, episodes: list[Episode], cfg: Config) -> dict[str, float]
             adv = tensor([e.advantage for e in batch])[row]
             ratio = (logp - old_logp).exp()
             gain = torch.min(ratio * adv, ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * adv)
-            # Divide by the tokens of the whole step, not of this micro-batch. The accumulated gradient
-            # then equals that of one big batch, and every sampled token has the same weight.
+            # Divide by the tokens of the whole step, not of this micro-batch. The accumulated
+            # gradient then equals that of one big batch, and every sampled token weighs the same.
             loss = -gain.sum() / n_tokens
             if cfg.kl_coef > 0:
                 LoRA.enabled = False
@@ -578,7 +580,7 @@ def update(model, opt, episodes: list[Episode], cfg: Config) -> dict[str, float]
     return {k: v / n for k, v in sums.items()} | {"grad_norm": grad_norm, "dead_groups": dead}
 
 
-# ----------------------------------------------------------------------------------------- evaluation
+# ---- Evaluation
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -611,7 +613,7 @@ def write_samples(path: str, title: str, episodes: list[Episode], tok) -> None:
             f.write(f"===== {title}, reward {e.reward:g}\n{text}\n\n")
 
 
-# -------------------------------------------------------------------------------------- training loop
+# ---- Training loop and command line
 
 COLUMNS = (
     "step minutes eval eval_lo eval_hi reward solved turns tokens length entropy ratio_err clipped "
@@ -621,7 +623,7 @@ SHOWN = "minutes reward turns tokens entropy grad_norm rollout_s update_s peak_g
 
 
 def log_row(path: str, row: dict) -> None:
-    """A resumed run repeats the steps after its last checkpoint; of equal steps the last row counts."""
+    """A resumed run repeats the steps after its last checkpoint; the last row of a step counts."""
     new = not os.path.exists(path)
     with open(path, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, COLUMNS)

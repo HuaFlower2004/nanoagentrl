@@ -62,7 +62,7 @@ def test_a_checkpoint_can_be_evaluated_and_exported(tmp_path, monkeypatch, capsy
     transcripts = (tmp_path / "eval" / "eval.txt").read_text(encoding="utf-8")
     assert transcripts.count("=====") == 64
 
-    # The exported directory is a plain checkpoint: load it without LoRA and compare with the original.
+    # The exported directory is a plain checkpoint: load it without LoRA, compare with the original.
     merged = AutoModelForCausalLM.from_pretrained(tmp_path / "merged", dtype=torch.float32)
     model, _ = nano.load_model(nano.SMOKE, "cpu")
     ids = torch.arange(3, 43)[None]

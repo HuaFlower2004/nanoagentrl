@@ -20,7 +20,7 @@ def ask(env, query):
 
 @pytest.mark.parametrize("split", ["train", "test"])
 def test_the_reference_query_finds_the_gold_answer(split):
-    """The answer is computed in Python and the query runs in SQLite, so both would have to be wrong."""
+    """The answer comes from Python and the query runs in SQLite: both would have to be wrong."""
     seen = set()
     for seed in range(400):
         env = SQL(seed, split)
@@ -97,7 +97,7 @@ def test_the_words_of_the_question_rarely_work_as_sql():
 def test_the_model_can_only_read(query, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     env = SQL(3)
-    table = env.col["table"]
+    table = env.table
     before = ask(env, f"SELECT COUNT(*) FROM {table}")
     assert ask(env, query.format(T=table)).startswith("Error")
     assert ask(env, f"SELECT COUNT(*) FROM {table}") == before
@@ -117,7 +117,7 @@ def test_endless_queries_are_stopped():
 
 def test_results_are_short_and_readable():
     env = SQL(0)
-    table = env.col["table"]
+    table = env.table
     rows = ask(env, f"SELECT * FROM {table}").splitlines()
     assert rows[0].startswith("id | ")
     assert rows[-1] == "... more rows"
@@ -127,14 +127,14 @@ def test_results_are_short_and_readable():
     assert ask(env, "SELECT * FROM nowhere") == "Error: no such table: nowhere"
     long = ask(
         env,
-        f"SELECT group_concat(id || id || id || id) FROM {table}, (SELECT 1 UNION SELECT 2 UNION SELECT 3)",
+        f"SELECT group_concat(id || id || id || id || id || id) FROM {table}, {table}",
     )
     assert len(long) <= sql_env.MAX_CHARS + 10
 
 
 def test_pragma_table_info_is_allowed():
     env = SQL(0)
-    assert env.col["label"] in ask(env, f"PRAGMA table_info({env.col['table']})")
+    assert env.label in ask(env, f"PRAGMA table_info({env.table})")
 
 
 @pytest.mark.parametrize(

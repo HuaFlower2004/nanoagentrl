@@ -41,7 +41,7 @@ def test_the_scenario_is_hard_enough(episodes, tiny):
 
 
 def test_rollout_logprobs_equal_training_logprobs(episodes, tiny):
-    """Same weights, two code paths: token by token with a cache, and whole sequences without one."""
+    """Same weights, two code paths: one token at a time with a cache, whole sequences without."""
     model, _, _ = tiny
     logp, recorded = logps(model, episodes)
     assert len(recorded) > 500
@@ -64,7 +64,7 @@ def test_logprobs_belong_to_the_distribution_we_sampled_from(tiny, cfg, temperat
 
 
 def test_a_batch_plays_each_episode_as_if_it_were_alone(episodes, tiny, cfg, monkeypatch):
-    """Replay every episode in a batch of one with the same sampled tokens: same ids, same log-probs."""
+    """Replay episodes in a batch of one with the same sampled tokens: same ids, same log-probs."""
     model, tok, _ = tiny
     live = []
 

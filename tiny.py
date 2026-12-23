@@ -1,10 +1,10 @@
 """
 A random two-layer model, its tokenizer and a toy task, built in memory in a second.
 
-Used by `python nanoagentrl.py --smoke` and by the tests, so that every part of the trainer runs on a
-CPU without a download. A random model cannot write JSON tool calls, so in the toy task any text is a
-move: after the first turn the environment says "again", after the second it pays the share of digits
-in both. The model has to learn to write digits and to end its turns.
+Used by `python nanoagentrl.py --smoke` and by the tests, so that every part of the trainer runs on
+a CPU without a download. A random model cannot write JSON tool calls, so in the toy task any text
+is a move: after the first turn the environment says "again", after the second it pays the share of
+digits in both. The model has to learn to write digits and to end its turns.
 """
 
 import torch

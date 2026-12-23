@@ -5,9 +5,9 @@ import math
 
 import pytest
 import torch
+from test_rollout import logps
 
 import nanoagentrl as nano
-from test_rollout import logps
 
 
 def grads(model, params, episodes, cfg):
