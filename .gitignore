@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+# training output; results that back a claim are copied to results/
+runs/
+*.pt
+*.tmp
