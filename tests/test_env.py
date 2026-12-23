@@ -97,6 +97,12 @@ def test_thoughts_are_neither_calls_nor_answers():
     assert env.step(thought + call(one)) == (["2"], 0.0)
 
 
+def test_a_tool_parameter_may_be_called_name():
+    schema = nano.tool("person", "Look up a person.", name="string", description="string")
+    assert list(schema["function"]["parameters"]["properties"]) == ["name", "description"]
+    assert schema["function"]["name"] == "person"
+
+
 def test_load_env():
     assert nano.load_env("calculator:Calculator") is Calculator
     assert nano.load_env("sql_env:SQL").__name__ == "SQL"

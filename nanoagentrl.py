@@ -89,7 +89,7 @@ class UserError(ValueError):
 # ---- Environment: what you write to train on your own task
 
 
-def tool(name: str, description: str, **params: str) -> dict:
+def tool(name: str, description: str, /, **params: str) -> dict:
     """Describe a tool to the model: tool("sql", "Run a query.", query="string")."""
     schema = {
         "type": "object",
@@ -624,6 +624,8 @@ def setup(cfg: Config):
         # Windows moves an overfull GPU to system RAM and runs 10x slower instead of failing.
         free, total = torch.cuda.mem_get_info()
         torch.cuda.set_per_process_memory_fraction(0.97 * free / total)
+    elif cfg.model != "tiny":
+        print("no CUDA GPU found, this will be very slow (on Windows, pip installs a CPU torch)")
     model, tok = load_model(cfg, device)
     torch.manual_seed(cfg.seed)
     params = add_lora(model, cfg)

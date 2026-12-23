@@ -122,3 +122,16 @@ def test_observation_tokens_write_what_the_template_writes(qwen_tok, observation
         add_generation_prompt=True,
     )
     assert full.endswith(CALL["content"] + "<|im_end|>" + seen[0])
+
+
+def test_the_first_step_of_lora_is_small():
+    """An update of B changes the output in proportion to A. We once drew A with a standard
+    deviation of 1/sqrt(rank), which is 20 times more, and one step ruined the policy."""
+    torch.manual_seed(0)
+    layer = nano.LoRA(torch.nn.Linear(1024, 1024, bias=False), rank=8, alpha=16.0)
+    x = torch.randn(64, 1024)
+    before = layer(x)
+    before.square().sum().backward()
+    torch.optim.AdamW([layer.A, layer.B], lr=1e-4).step()
+    change = (layer(x) - before).abs().mean() / before.abs().mean()
+    assert 1e-4 < change < 5e-3
