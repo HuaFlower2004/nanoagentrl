@@ -123,7 +123,7 @@ model. `--export` uses it, so that you can serve the result with any engine.
 ## 6. The rollout
 
 Episodes differ in length. One calls a tool while the next is in the middle of a query and a third
-is already finished. [`def rollout`](../nanoagentrl.py#L374) handles this with one rule: **all rows move
+is already finished. [`def rollout`](../nanoagentrl.py#L369) handles this with one rule: **all rows move
 through the cache in lock step, one slot per step.** In every slot a row has either a known token,
 from its question or from a tool, or it samples one.
 
@@ -146,10 +146,10 @@ This has three consequences:
   example the schema they all asked for first, these tokens go through the model in one pass.
 
 The system prompt and the tool descriptions are the same in all rows. They are computed once and
-copied ([`same = [`](../nanoagentrl.py#L391)). When half of the rows are done, their cache is dropped
-([`engine.keep(`](../nanoagentrl.py#L409)).
+copied ([`same = [`](../nanoagentrl.py#L386)). When half of the rows are done, their cache is dropped
+([`engine.keep(`](../nanoagentrl.py#L404)).
 
-[`def extend`](../nanoagentrl.py#L424) adds a sampled token. If it is the end-of-turn token, the
+[`def extend`](../nanoagentrl.py#L419) adds a sampled token. If it is the end-of-turn token, the
 environment runs, and the tokens of the tool output go into the list of the episode. The list may
 then be ahead of the cache, which catches up in the next steps.
 
@@ -175,7 +175,7 @@ slots that are not written yet. The logits are the same bit for bit
 ## 7. The advantage
 
 The baseline for an episode is the mean reward of all attempts at the same question
-([`def advantages`](../nanoagentrl.py#L453)):
+([`def advantages`](../nanoagentrl.py#L448)):
 
 $$A_i = R_i - \frac{1}{m}\sum_{j=1}^{m} R_j$$
 
@@ -194,7 +194,7 @@ that it adds a bias. We leave it out. `--std_norm` turns it on.
 
 ## 8. The loss
 
-[`def update`](../nanoagentrl.py#L496) computes the log-probs of the sampled tokens again, this time
+[`def update`](../nanoagentrl.py#L491) computes the log-probs of the sampled tokens again, this time
 with gradients, and minimizes
 
 $$L = -\frac{1}{N} \sum_t \min\big(\rho_t A,\ \text{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, A\big),
@@ -224,7 +224,7 @@ choices, and two are wrong:
 for free by switching LoRA off. DAPO leaves the penalty out, and so do we by default.
 
 **Memory.** The vocabulary has 151,936 tokens, so logits in float32 take 0.6 MB per position.
-[`def token_logps`](../nanoagentrl.py#L463) sends only the positions of sampled tokens through the output
+[`def token_logps`](../nanoagentrl.py#L458) sends only the positions of sampled tokens through the output
 layer, in chunks of 256, and recomputes each chunk in the backward pass. The rest of the memory is
 saved by gradient checkpointing in the layers.
 
@@ -240,8 +240,8 @@ CPU busy.
 
 ## 9. Evaluation
 
-[`def evaluate`](../nanoagentrl.py#L563) plays the first `eval_n` tasks of the test split with greedy
-decoding. They are the same tasks every time. [`def wilson`](../nanoagentrl.py#L556) gives the 95%
+[`def evaluate`](../nanoagentrl.py#L558) plays the first `eval_n` tasks of the test split with greedy
+decoding. They are the same tasks every time. [`def wilson`](../nanoagentrl.py#L551) gives the 95%
 interval: with 128 tasks it is about 8 points up and down. So 60% and 65% on 128 tasks may well be the
 same model.
 
@@ -250,8 +250,8 @@ found a way to get the reward without doing the task.
 
 ## 10. The training loop
 
-[`def train`](../nanoagentrl.py#L652) repeats rollout, update, log. Everything random in a step is
-derived from the seed and the number of the step ([`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L678)).
+[`def train`](../nanoagentrl.py#L647) repeats rollout, update, log. Everything random in a step is
+derived from the seed and the number of the step ([`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L673)).
 So a run that was stopped and resumed gives the same result as one that was not, and the checkpoint
 only needs the LoRA weights, the optimizer state and the step. A test checks this.
 

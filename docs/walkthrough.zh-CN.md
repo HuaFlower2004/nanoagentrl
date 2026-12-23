@@ -107,7 +107,7 @@ $W$ 是 bf16，冻住不动。$A$ 和 $B$ 的秩 $r = 8$，只训练它们：505
 ## 6. 采样
 
 各个 episode 长短不一。这一行在调工具，那一行的 SQL 才写到一半，第三行已经答完了。
-[`def rollout`](../nanoagentrl.py#L374) 只用一条规则处理：**所有行一起往前走，每一步一格。** 到了某一格，
+[`def rollout`](../nanoagentrl.py#L369) 只用一条规则处理：**所有行一起往前走，每一步一格。** 到了某一格，
 如果这一行已经有 token（来自问题或工具输出），就用它；没有，就采样一个。
 
 ```
@@ -125,10 +125,10 @@ $W$ 是 bf16，冻住不动。$A$ 和 $B$ 的秩 $r = 8$，只训练它们：505
 - 代价是读和写一样慢，一步一个 token。不过如果所有行接下来至少 8 个 token 都已知（比如大家第一步都去看表结构），
   这一段会一次性送进模型。
 
-system prompt 和工具说明每一行都相同，只算一遍再复制（[`same = [`](../nanoagentrl.py#L391)）。一半的行结束之后，
-它们占的 cache 会被丢掉（[`engine.keep(`](../nanoagentrl.py#L409)）。
+system prompt 和工具说明每一行都相同，只算一遍再复制（[`same = [`](../nanoagentrl.py#L386)）。一半的行结束之后，
+它们占的 cache 会被丢掉（[`engine.keep(`](../nanoagentrl.py#L404)）。
 
-[`def extend`](../nanoagentrl.py#L424) 往 episode 里加一个采样出来的 token。如果它是一轮的结束符，就运行环境，把工具输出的
+[`def extend`](../nanoagentrl.py#L419) 往 episode 里加一个采样出来的 token。如果它是一轮的结束符，就运行环境，把工具输出的
 token 接到列表后面。这时列表会比 cache 长，cache 在后面几步里追上来。
 
 采样用的就是普通 softmax。加上 top-k 或 top-p，采样的分布就和 loss 里算 log-prob 的分布不是同一个了。
@@ -149,7 +149,7 @@ CUDA graph 把这些启动录下来一次，之后整体重放。录制要求形
 
 ## 7. advantage
 
-baseline 取同一道题所有尝试的平均奖励（[`def advantages`](../nanoagentrl.py#L453)）：
+baseline 取同一道题所有尝试的平均奖励（[`def advantages`](../nanoagentrl.py#L448)）：
 
 $$A_i = R_i - \frac{1}{m}\sum_{j=1}^{m} R_j$$
 
@@ -165,7 +165,7 @@ $$A_i = R_i - \frac{1}{m}\sum_{j=1}^{m} R_j$$
 
 ## 8. loss
 
-[`def update`](../nanoagentrl.py#L496) 带着梯度重新算一遍采样 token 的 log-prob，然后最小化
+[`def update`](../nanoagentrl.py#L491) 带着梯度重新算一遍采样 token 的 log-prob，然后最小化
 
 $$L = -\frac{1}{N} \sum_t \min\big(\rho_t A,\ \text{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, A\big),
 \qquad \rho_t = \frac{\pi_\theta(x_t \mid x_{<t})}{\pi_{\text{old}}(x_t \mid x_{<t})}$$
@@ -186,7 +186,7 @@ $|\rho_t - 1|$ 的平均值，第一步应该接近 0。如果不是，说明采
 
 **KL。** `--kl_coef` 惩罚偏离原模型。原模型不用另外存一份，把 LoRA 关掉就是。DAPO 去掉了这一项，我们默认也不用。
 
-**显存。** 词表有 151,936 个词，float32 的 logits 每个位置就要 0.6 MB。[`def token_logps`](../nanoagentrl.py#L463)
+**显存。** 词表有 151,936 个词，float32 的 logits 每个位置就要 0.6 MB。[`def token_logps`](../nanoagentrl.py#L458)
 只让采样 token 的位置过输出层，每 256 个一块，反向时重算。各层再用 gradient checkpointing，省下其余的部分。
 
 | gradient checkpointing | 每次反向的 token 数 | 速度 | 显存峰值 |
@@ -200,16 +200,16 @@ $|\rho_t - 1|$ 的平均值，第一步应该接近 0。如果不是，说明采
 
 ## 9. 评测
 
-[`def evaluate`](../nanoagentrl.py#L563) 用贪心解码做测试集的前 `eval_n` 道题，每次都是同样的题。
-[`def wilson`](../nanoagentrl.py#L556) 给出 95% 区间：128 道题时，大约是上下各 8 个百分点。所以在 128 道题上，
+[`def evaluate`](../nanoagentrl.py#L558) 用贪心解码做测试集的前 `eval_n` 道题，每次都是同样的题。
+[`def wilson`](../nanoagentrl.py#L551) 给出 95% 区间：128 道题时，大约是上下各 8 个百分点。所以在 128 道题上，
 60% 和 65% 完全可能是同一个水平。
 
 每次评测会往 `samples.txt` 里写四段完整对话。一定要看：曲线不会告诉你，模型是不是找到了不做题也能拿分的办法。
 
 ## 10. 训练循环
 
-[`def train`](../nanoagentrl.py#L652) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来
-（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L678)），所以中断后接着跑，结果和一口气跑完相同，
+[`def train`](../nanoagentrl.py#L647) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来
+（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L673)），所以中断后接着跑，结果和一口气跑完相同，
 checkpoint 里只需要 LoRA 权重、优化器状态和步数。这一点也有测试。
 
 ## 大规模训练有什么不同

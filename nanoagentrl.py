@@ -320,13 +320,8 @@ class Engine:
         self.pos, self.window = pos, window
         mask = torch.zeros(len(pos), window, device=pos.device)
         mask.masked_fill_(self.slots[:window] > pos[:, None], -math.inf)
-        h = self.model.model(
-            tokens,
-            attention_mask=mask[None, None],
-            position_ids=pos[None],
-            past_key_values=self,
-            use_cache=True,
-        )
+        # Arguments go by position: transformers is renaming past_key_values, the fourth one.
+        h = self.model.model(tokens, mask[None, None], pos[None], self, use_cache=True)
         return self.model.lm_head(h.last_hidden_state[:, -1]).float()
 
     def feed(self, tokens, t: int):

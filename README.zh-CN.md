@@ -54,10 +54,10 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 | [89-157](nanoagentrl.py#L89-L157) | Environment | 你要继承的类：问题、工具、打分 |
 | [160-190](nanoagentrl.py#L160-L190) | Chat format | 文字变成 token 的唯一两处 |
 | [193-284](nanoagentrl.py#L193-L284) | Model | 注意力函数、LoRA、合并权重 |
-| [287-447](nanoagentrl.py#L287-L447) | Rollout | KV cache，带工具的多轮批量采样 |
-| [450-550](nanoagentrl.py#L450-L550) | Update | advantage、log-prob、loss、梯度更新 |
-| [553-583](nanoagentrl.py#L553-L583) | Evaluation | 正确率和区间，保存对话 |
-| [586-776](nanoagentrl.py#L586-L776) | Training loop | 日志、checkpoint、断点续跑、命令行 |
+| [287-442](nanoagentrl.py#L287-L442) | Rollout | KV cache，带工具的多轮批量采样 |
+| [445-545](nanoagentrl.py#L445-L545) | Update | advantage、log-prob、loss、梯度更新 |
+| [548-578](nanoagentrl.py#L548-L578) | Evaluation | 正确率和区间，保存对话 |
+| [581-771](nanoagentrl.py#L581-L771) | Training loop | 日志、checkpoint、断点续跑、命令行 |
 
 环境各自放在单独的文件里：快速上手用的 [staff_env.py](staff_env.py)，还有 [sql_env.py](sql_env.py) 和
 [calculator.py](calculator.py)。自己写一个大约 30 行，[做法在这里](docs/your-own-environment.zh-CN.md)。
@@ -86,12 +86,12 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 - **采样时是哪些 token，训练时就用哪些。** 写完的一轮不会变成文字再重新 tokenize。对 Qwen3 来说，那样做会改动每一个
   episode（[实测](docs/walkthrough.zh-CN.md)）。只有新增的工具输出才需要编码：[`def observation_tokens`](nanoagentrl.py#L174)。
-- **只有采样出来的 token 进 loss。** prompt 和工具输出不是模型写的：[`def loss_mask`](nanoagentrl.py#L481)。
+- **只有采样出来的 token 进 loss。** prompt 和工具输出不是模型写的：[`def loss_mask`](nanoagentrl.py#L476)。
 - **所有行一步一格同时前进。** 到了某一格，要么已经有 token，要么采样一个。所以左边没有 padding，也没有哪一行要停下来等别的行读完工具
-  输出：[`def rollout`](nanoagentrl.py#L374)。
-- **baseline 按组算。** 只和同一道题的其他尝试比：[`def advantages`](nanoagentrl.py#L453)。
+  输出：[`def rollout`](nanoagentrl.py#L369)。
+- **baseline 按组算。** 只和同一道题的其他尝试比：[`def advantages`](nanoagentrl.py#L448)。
 - **loss 除以整步的 token 数。** 这样为了省显存而切分批次，不会改变梯度：
-  [`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L528)。
+  [`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L523)。
 
 这些性质都有测试，在 CPU 上用一个随机的两层模型就能跑：采样时和更新时的 log-prob 相等；整批采样和逐个采样得到相同的 token；梯度和最朴素的实现
 一致；中断后接着跑，和一直没停的状态完全相同。

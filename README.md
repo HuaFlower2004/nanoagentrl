@@ -59,10 +59,10 @@ engine behind it.
 | [89-157](nanoagentrl.py#L89-L157) | Environment | the class you subclass: a question, tools, a grader |
 | [160-190](nanoagentrl.py#L160-L190) | Chat format | the only two places where text becomes tokens |
 | [193-284](nanoagentrl.py#L193-L284) | Model | the attention function, LoRA, merging |
-| [287-447](nanoagentrl.py#L287-L447) | Rollout | the KV cache, batched multi-turn episodes with tools |
-| [450-550](nanoagentrl.py#L450-L550) | Update | advantages, log-probs, the loss, the gradient step |
-| [553-583](nanoagentrl.py#L553-L583) | Evaluation | success rate with its interval, transcripts |
-| [586-776](nanoagentrl.py#L586-L776) | Training loop | logging, checkpoints, resuming, the command line |
+| [287-442](nanoagentrl.py#L287-L442) | Rollout | the KV cache, batched multi-turn episodes with tools |
+| [445-545](nanoagentrl.py#L445-L545) | Update | advantages, log-probs, the loss, the gradient step |
+| [548-578](nanoagentrl.py#L548-L578) | Evaluation | success rate with its interval, transcripts |
+| [581-771](nanoagentrl.py#L581-L771) | Training loop | logging, checkpoints, resuming, the command line |
 
 Environments live in their own files: [staff_env.py](staff_env.py) for the quick start, [sql_env.py](sql_env.py), and
 [calculator.py](calculator.py). Your own takes about 30 lines, [here is how](docs/your-own-environment.md).
@@ -93,12 +93,12 @@ The parts that are easy to get wrong, and where they are:
   would change every episode ([measured](docs/walkthrough.md#3-text-becomes-tokens-in-two-places)). Only new tool output is encoded:
   [`def observation_tokens`](nanoagentrl.py#L174).
 - **Only sampled tokens are in the loss.** The prompt and the tool output are not the model's work:
-  [`def loss_mask`](nanoagentrl.py#L481).
+  [`def loss_mask`](nanoagentrl.py#L476).
 - **All rows move in lock step.** In each slot of the cache a row has a known token or samples one. So there is no left padding, and no
-  row waits while another one reads a tool result: [`def rollout`](nanoagentrl.py#L374).
-- **The baseline is the group.** Only attempts at the same question are compared: [`def advantages`](nanoagentrl.py#L453).
+  row waits while another one reads a tool result: [`def rollout`](nanoagentrl.py#L369).
+- **The baseline is the group.** Only attempts at the same question are compared: [`def advantages`](nanoagentrl.py#L448).
 - **The loss is divided by the tokens of the whole step**, so splitting the batch to save memory does not change the gradient:
-  [`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L528).
+  [`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L523).
 
 The tests check this on a CPU with a random two-layer model. Among other things: the log-probs of the rollout equal
 those of the update, a batch gives the same tokens as single episodes, the gradient equals that of a naive
