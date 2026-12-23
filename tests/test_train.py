@@ -1,0 +1,82 @@
+"""The whole program: it learns, it resumes, and it fails with a readable message."""
+
+import csv
+from dataclasses import replace
+
+import pytest
+import torch
+
+import nanoagentrl as nano
+
+
+def rows(path):
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def smoke(out, **changes):
+    return replace(nano.SMOKE, out=str(out), **changes)
+
+
+def test_smoke_run_learns(tmp_path):
+    """From a random model to a solved toy task, through every part of the training loop."""
+    nano.train(smoke(tmp_path))
+    log = rows(tmp_path / "log.csv")
+    assert float(log[0]["reward"]) < 0.1
+    assert float(log[-2]["reward"]) > 0.9
+    assert float(log[-1]["eval"]) > 0.9
+    assert float(log[0]["turns"]) < 1 < 1.9 < float(log[-2]["turns"])
+    assert "=== step 0" in (tmp_path / "samples.txt").read_text(encoding="utf-8")
+
+
+def test_resuming_gives_the_same_state_as_never_stopping(tmp_path):
+    common = {"groups": 2, "group_size": 4, "eval_n": 4, "eval_every": 100, "save_every": 1}
+    nano.train(smoke(tmp_path / "whole", steps=6, **common))
+    nano.train(smoke(tmp_path / "parts", steps=3, **common))
+    nano.train(smoke(tmp_path / "parts", steps=6, resume=True, **common))
+    whole, parts = (torch.load(tmp_path / d / "last.pt") for d in ("whole", "parts"))
+    assert whole["step"] == parts["step"] == 6
+    for a, b in zip(whole["lora"], parts["lora"], strict=True):
+        assert torch.equal(a, b)
+    for a, b in zip(whole["opt"]["state"].values(), parts["opt"]["state"].values(), strict=True):
+        assert all(torch.equal(a[k], b[k]) for k in a)
+    a, b = rows(tmp_path / "whole" / "log.csv"), rows(tmp_path / "parts" / "log.csv")
+    b = [r for r in b if r["reward"]]  # the first part ends with an evaluation row
+    assert [r["reward"] for r in a if r["reward"]] == [r["reward"] for r in b]
+
+
+def test_saved_adapter_reproduces_the_evaluation(tmp_path, capsys):
+    nano.train(smoke(tmp_path, steps=12))
+    trained = float(rows(tmp_path / "log.csv")[-1]["eval"])
+    capsys.readouterr()
+    nano.train(smoke(tmp_path / "eval", eval_only=True, load=str(tmp_path / "last.pt")))
+    assert f"solved {trained:.1%} of 64" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--env", "Nope"], "Nope"),
+        (["--env", "no_such_module:X"], "no_such_module"),
+        (["--resume"], "last.pt"),
+        (["--load", "missing.pt"], "missing.pt"),
+        (["--max_len", "5"], "max_len"),
+        (["--group_size", "0"], "group_size"),
+        (["--lora_on", "typo"], "lora_on"),
+        (["--baseline", "median"], "baseline"),
+    ],
+)
+def test_mistakes_give_one_clear_sentence(tmp_path, monkeypatch, argv, message):
+    monkeypatch.setattr("sys.argv", ["nanoagentrl", "--smoke", "--out", str(tmp_path / "数据 dir"), *argv])
+    with pytest.raises(SystemExit) as error:
+        nano.main()
+    assert message in str(error.value)
+    assert "\n" not in str(error.value).strip()
+
+
+def test_wilson_interval():
+    low, high = nano.wilson(50, 100)
+    assert (round(low, 4), round(high, 4)) == (0.4038, 0.5962)
+    assert nano.wilson(0, 100)[0] == pytest.approx(0, abs=1e-12)
+    assert 0.03 < nano.wilson(0, 100)[1] < 0.04
+    assert nano.wilson(100, 100)[1] == pytest.approx(1)

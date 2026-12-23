@@ -30,7 +30,7 @@ import sys
 import time
 from collections import deque
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 
 import torch
 import torch.nn as nn
@@ -203,10 +203,13 @@ class Digits(Env):
 
 
 def load_env(name: str) -> type[Env]:
-    if ":" not in name:
-        return globals()[name]
-    module, cls = name.split(":")
-    return getattr(importlib.import_module(module), cls)
+    """ "Class" from this file, or "module:Class" from a file in the current directory."""
+    module, _, cls = name.rpartition(":")
+    sys.path.insert(0, os.getcwd())
+    found = getattr(importlib.import_module(module or "nanoagentrl"), cls, None)
+    if found is None:
+        raise ValueError(f"there is no environment {cls} in {module or 'nanoagentrl'}")
+    return found
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -241,7 +244,7 @@ def observation_tokens(tok, observations: list[str], thinking: bool) -> list[int
         enable_thinking=thinking,
         tokenize=False,
     )
-    return tok.encode(text.split(mark)[1].removeprefix(tok.eos_token), add_special_tokens=False)
+    return tok.encode(text.partition(mark)[2].removeprefix(tok.eos_token), add_special_tokens=False)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -384,6 +387,8 @@ def add_lora(model, cfg: Config) -> list[nn.Parameter]:
             if name in targets and isinstance(child, nn.Linear):
                 setattr(parent, name, layer := LoRA(child, cfg.rank, cfg.alpha))
                 params += [layer.A, layer.B]
+    if not params:
+        raise ValueError(f"no linear layer is called {cfg.lora_on!r} (--lora_on)")
     return params
 
 
@@ -678,7 +683,7 @@ def save(path: str, params, opt, step: int, minutes: float, cfg: Config) -> None
     os.replace(path + ".tmp", path)  # a killed run never leaves a half-written checkpoint
 
 
-def load(path: str, params, opt=None) -> dict:
+def restore(path: str, params, opt=None) -> dict:
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     with torch.no_grad():
         for p, saved in zip(params, ckpt["lora"], strict=True):
@@ -686,6 +691,31 @@ def load(path: str, params, opt=None) -> dict:
     if opt is not None:
         opt.load_state_dict(ckpt["opt"])
     return ckpt
+
+
+COLUMNS = (
+    "step minutes eval eval_lo eval_hi reward solved turns tokens length entropy ratio_err clipped "
+    "kl_ref grad_norm dead_groups rollout_s update_s peak_gb"
+).split()
+
+
+class Log:
+    """A CSV file with one row per step. Resuming drops the rows after the checkpoint first."""
+
+    def __init__(self, path: str, first_step: int) -> None:
+        self.path, kept = path, []
+        if first_step:
+            with open(path, newline="", encoding="utf-8") as f:
+                kept = [r for r in csv.DictReader(f) if int(r["step"]) < first_step]
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, COLUMNS)
+            w.writeheader()
+            w.writerows(kept)
+
+    def write(self, row: dict) -> None:
+        with open(self.path, "a", newline="", encoding="utf-8") as f:
+            shown = {k: f"{v:.5g}" if isinstance(v, float) else v for k, v in row.items()}
+            csv.DictWriter(f, COLUMNS).writerow(shown)
 
 
 def train(cfg: Config) -> None:
@@ -704,10 +734,10 @@ def train(cfg: Config) -> None:
     os.makedirs(cfg.out, exist_ok=True)
     last, first_step, minutes = os.path.join(cfg.out, "last.pt"), 0, 0.0
     if cfg.resume:
-        ckpt = load(last, params, opt)
+        ckpt = restore(last, params, opt)
         first_step, minutes = ckpt["step"], ckpt["minutes"]
     elif cfg.load:
-        load(cfg.load, params)
+        restore(cfg.load, params)
     n = sum(p.numel() for p in params)
     print(f"{cfg.model} on {device}, {n / 1e6:.2f}M trainable parameters, {cfg.env}, out={cfg.out}")
 
@@ -717,7 +747,7 @@ def train(cfg: Config) -> None:
         print(by_type(episodes))
         return
 
-    log_path = os.path.join(cfg.out, "log.csv")
+    log = Log(os.path.join(cfg.out, "log.csv"), first_step)
     clock = time.perf_counter() - minutes * 60
     for step in range(first_step, cfg.steps + 1):
         row: dict[str, float | str] = {"step": step}
@@ -728,7 +758,7 @@ def train(cfg: Config) -> None:
                 f.writelines(f"=== step {step}\n{transcript(e, tok)}\n\n" for e in episodes[:4])
         if step == cfg.steps:
             row["minutes"] = round((time.perf_counter() - clock) / 60, 3)
-            write_row(log_path, row, new=step == 0)
+            log.write(row)
             break
         # Everything random in a step comes from (seed, step), so resuming needs no generator state.
         torch.manual_seed(cfg.seed * 1_000_003 + step)
@@ -756,25 +786,11 @@ def train(cfg: Config) -> None:
         }
         if device == "cuda":
             row["peak_gb"] = torch.cuda.max_memory_allocated() / 2**30
-        write_row(log_path, row, new=step == 0)
+        log.write(row)
         shown = ("minutes", "eval", "reward", "turns", "tokens", "entropy", "grad_norm", "rollout_s", "update_s")
         print(f"step {step:4d}  " + "  ".join(f"{s} {row[s]:.3g}" for s in shown if s in row), flush=True)
         if (step + 1) % cfg.save_every == 0 or step + 1 == cfg.steps:
             save(last, params, opt, step + 1, (time.perf_counter() - clock) / 60, cfg)
-
-
-COLUMNS = (
-    "step minutes eval eval_lo eval_hi reward solved turns tokens length entropy ratio_err clipped "
-    "kl_ref grad_norm dead_groups rollout_s update_s peak_gb"
-).split()
-
-
-def write_row(path: str, row: dict, new: bool) -> None:
-    with open(path, "w" if new else "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, COLUMNS)
-        if new:
-            w.writeheader()
-        w.writerow({k: f"{v:.5g}" if isinstance(v, float) else v for k, v in row.items()})
 
 
 SMOKE = Config(
@@ -794,21 +810,41 @@ SMOKE = Config(
 
 
 def parse_args(argv: list[str]) -> Config:
-    defaults = SMOKE if "--smoke" in argv else Config()
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    for f in fields(Config):
-        default = getattr(defaults, f.name)
-        if f.type == "bool":
-            p.add_argument(f"--{f.name}", action="store_true", default=default)
-        else:
-            kind = {"int": int, "float": float, "str": str}[f.type]
-            p.add_argument(f"--{f.name}", type=kind, default=default)
-    return Config(**vars(p.parse_args(argv)))
+    def parse(defaults: Config) -> argparse.Namespace:
+        p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+        for f in fields(Config):
+            default = getattr(defaults, f.name)
+            if f.type == "bool":
+                p.add_argument(f"--{f.name}", action="store_true", default=default)
+            else:
+                kind = {"int": int, "float": float, "str": str}[f.type]
+                p.add_argument(f"--{f.name}", type=kind, default=default)
+        return p.parse_args(argv)
+
+    args = parse(SMOKE if "--smoke" in argv else Config())
+    path = os.path.join(args.out, "last.pt") if args.resume else args.load
+    if path:  # a checkpoint knows its settings, so only the changes have to be typed again
+        saved = torch.load(path, map_location="cpu", weights_only=True)["config"]
+        args = parse(replace(Config(**saved), load="", resume=False, eval_only=False))
+    if args.group_size < 1 or args.groups < 1 or args.batch < 1:
+        raise ValueError("--groups, --group_size and --batch must be at least 1")
+    if args.baseline not in ("group", "batch", "none"):
+        raise ValueError(f"--baseline is group, batch or none, not {args.baseline!r}")
+    return Config(**vars(args))
 
 
 def main() -> None:
-    train(parse_args(sys.argv[1:]))
+    try:
+        train(parse_args(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit("stopped. Continue from the last checkpoint with --resume and the same --out")
+    except torch.cuda.OutOfMemoryError:
+        sys.exit("out of GPU memory: lower --batch or --max_len (rollout) or --micro_tokens (update)")
+    except (ValueError, OSError, ImportError) as e:
+        sys.exit(f"error: {str(e).strip().splitlines()[0]}")
 
 
 if __name__ == "__main__":
+    from nanoagentrl import main  # as a module, so that environment files share these classes
+
     main()
