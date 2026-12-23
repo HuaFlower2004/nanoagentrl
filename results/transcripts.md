@@ -1,8 +1,9 @@
 # Transcripts before and after training
 
 The first held-out task of every kind of question, played by the untrained model and by the model
-after 200 steps (seed 0), both greedy. Lines with `>` are written by the model, the indented ones
-come from the tools.
+after 200 steps (seed 0), both greedy. The last one, task 308, is the example of the
+README. We picked it because its first query fails. Lines with `>` are written by the model, the
+indented ones come from the tools.
 
 ## How many ships are there?
 
@@ -302,4 +303,36 @@ Task 7, right answer: South Ridge
     plot_name | harvests
     South Ridge | 6
 > The field with the most harvests is "South Ridge".
+```
+
+## Which ship has the most voyages?
+
+Task 308, right answer: Northern Horizon
+
+**Before: not solved**
+
+```
+> schema
+    CREATE TABLE suppliers (id INTEGER, company TEXT, city TEXT)
+    CREATE TABLE harbor_list (id INTEGER PRIMARY KEY, vessel TEXT, registered_in TEXT, hull_length INTEGER, captain TEXT)
+    CREATE TABLE sailings (id INTEGER PRIMARY KEY, vessel_id INTEGER, cargo_tons INTEGER, sailing_date TEXT)
+> sql SELECT COUNT(*) AS num_voyages FROM sailings WHERE sailing_date IS NOT NULL
+    num_voyages
+    155
+> 155
+```
+
+**After: solved**
+
+```
+> schema
+    CREATE TABLE suppliers (id INTEGER, company TEXT, city TEXT)
+    CREATE TABLE harbor_list (id INTEGER PRIMARY KEY, vessel TEXT, registered_in TEXT, hull_length INTEGER, captain TEXT)
+    CREATE TABLE sailings (id INTEGER PRIMARY KEY, vessel_id INTEGER, cargo_tons INTEGER, sailing_date TEXT)
+> sql SELECT vessel FROM harbor_list ORDER BY COUNT(*) DESC LIMIT 1;
+    Error: misuse of aggregate: COUNT()
+> sql SELECT vessel, COUNT(*) AS num_voyages FROM harbor_list JOIN sailings ON harbor_list.id = sailings.vessel_id GROUP BY vessel ORDER BY num_voyages DESC LIMIT 1;
+    vessel | num_voyages
+    Northern Horizon | 7
+> The ship "Northern Horizon" has the most voyages (7).
 ```

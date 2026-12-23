@@ -7,6 +7,7 @@ Count what an agent does in the transcripts of an evaluation: queries, errors, d
 found a way around the task would show up there.
 """
 
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -24,13 +25,13 @@ def count(path: str) -> Counter:
         env, said = SQL(i, "test"), turns(episode)
         solved = env.score(said[-1][1]) == 1
         outputs = [text for role, text in said if role == "tool"]
-        queries = [text for text in outputs if not text.startswith("CREATE TABLE")]
+        queries = re.findall(r'<tool_call>\s*\{"name": "sql".*?</tool_call>', episode, re.S)
         source = "\n".join(outputs).rpartition("\n")[2]  # the last row of the last output
         found = {
             "all": True,
             "one query": len(queries) == 1,
-            "four queries or more": len(queries) >= 4,
-            "an error on the way": any(text.startswith("Error") for text in queries),
+            "the same query twice": len(set(queries)) < len(queries),
+            "an error on the way": any(text.startswith("Error") for text in outputs),
             "without a source": solved and env.score(source) != 1,
         }
         if env.tag == "month":
@@ -46,7 +47,7 @@ if __name__ == "__main__":
     for path in sys.argv[1:]:
         c = count(path)
         print(f"{Path(path).parent.name}: {c['all', 'solved']} of {c['all']} solved")
-        for name in ("one query", "four queries or more", "an error on the way"):
+        for name in ("one query", "the same query twice", "an error on the way"):
             print(f"  {name:22} {c[name]:4} episodes, {c[name, 'solved']} solved")
         for name, example in dates.items():
             print(f"  dates like {example:11} {c[name]:4} episodes, {c[name, 'solved']} solved")

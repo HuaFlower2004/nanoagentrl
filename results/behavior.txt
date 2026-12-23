@@ -1,0 +1,27 @@
+untrained: 131 of 500 solved
+  one query               468 episodes, 131 solved
+  the same query twice      1 episodes, 0 solved
+  an error on the way      22 episodes, 0 solved
+  dates like 2024-03-17    18 episodes, 1 solved
+  dates like 17/03/2024    15 episodes, 0 solved
+  dates like 20240317      20 episodes, 0 solved
+  without a source          0 episodes
+
+text2: 165 of 500 solved
+  one query               409 episodes, 158 solved
+  the same query twice      2 episodes, 0 solved
+  an error on the way     103 episodes, 7 solved
+  dates like 2024-03-17    18 episodes, 10 solved
+  dates like 17/03/2024    15 episodes, 0 solved
+  dates like 20240317      20 episodes, 0 solved
+  without a source          0 episodes
+
+sql-seed0: 413 of 500 solved
+  one query               457 episodes, 398 solved
+  the same query twice     22 episodes, 1 solved
+  an error on the way      29 episodes, 12 solved
+  dates like 2024-03-17    18 episodes, 18 solved
+  dates like 17/03/2024    15 episodes, 0 solved
+  dates like 20240317      20 episodes, 20 solved
+  without a source          0 episodes
+

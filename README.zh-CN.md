@@ -9,10 +9,32 @@
 模型拿到一个从没见过的 SQLite 数据库和一个问题，手里有两个工具：`schema` 显示表结构，`sql` 执行查询。它先看表，写查询，读结果或报错，
 不对就再试，最后给出答案。
 
-训练前，Qwen3-0.6B 在 500 道测试题里做对 26.2%；在笔记本 RTX 4060 上做 {{MINUTES}} 分钟强化学习之后，做对 {{TRAINED}}（三个种子的平均）。
+训练前，Qwen3-0.6B 在 500 道测试题里做对 26.2%；在笔记本 RTX 4060 上做 47 分钟强化学习之后，做对 82.6%（三个种子的平均）。
 测试用的数据库来自训练时没出现过的几类表结构，除了 `id` 和 `name`，表名和列名没有一个相同。
 
-{{HERO_TRANSCRIPT_ZH}}
+```
+Which ship has the most voyages?  （哪艘船出航次数最多？）
+
+表 harbor_list (id, vessel, registered_in, hull_length, captain)
+   sailings (id, vessel_id, cargo_tons, sailing_date)
+   suppliers (id, company, city)
+
+训练前
+  > sql  SELECT COUNT(*) AS num_voyages FROM sailings WHERE sailing_date IS NOT NULL
+         155
+  > 155
+
+训练 47 分钟之后
+  > sql  SELECT vessel FROM harbor_list ORDER BY COUNT(*) DESC LIMIT 1;
+         Error: misuse of aggregate: COUNT()
+  > sql  SELECT vessel, COUNT(*) AS num_voyages FROM harbor_list
+         JOIN sailings ON harbor_list.id = sailings.vessel_id
+         GROUP BY vessel ORDER BY num_voyages DESC LIMIT 1;
+         Northern Horizon | 7
+  > The ship "Northern Horizon" has the most voyages (7).
+```
+
+这是测试集的第 308 题，选它是因为训练后的第一句查询恰好报错。两次对话开头都先调用了 `schema`，这里省略。
 
 [每种题型各一段完整对话](results/transcripts.md)，包括训练后仍然做错的。
 
@@ -30,7 +52,7 @@ python nanoagentrl.py --smoke
 
 ```bash
 python nanoagentrl.py --steps 30          # 5 分钟：学会把两个工具串起来用
-python nanoagentrl.py --env sql_env:SQL   # {{MINUTES}} 分钟：图里的那次训练
+python nanoagentrl.py --env sql_env:SQL   # 47 分钟：图里的那次训练
 python nanoagentrl.py --eval_only --load runs/sql/last.pt
 ```
 
@@ -45,7 +67,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 ## 文件里有什么
 
-[nanoagentrl.py](nanoagentrl.py) 连注释一共 {{LINES}} 行，可以从头读到尾。依赖只有 torch，以及 transformers（只用它的权重、层和 tokenizer）。
+[nanoagentrl.py](nanoagentrl.py) 连注释一共 771 行，可以从头读到尾。依赖只有 torch，以及 transformers（只用它的权重、层和 tokenizer）。
 背后没有 RL 库，没有 LoRA 库，也没有推理引擎。
 
 | 行 | 部分 | 做什么 |
@@ -98,20 +120,38 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 ## 结果
 
-这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 {{HOURS}} 小时。日志在
+这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 7 小时。日志在
 [results/](results)。
 
 ### 训练前后
 
-{{RESULT_TABLE_ZH}}
+| Qwen3-0.6B | 题数 | 做对 | 95% 区间 |
+|---|---|---|---|
+| 未训练 | 500 | 26.2% | 22.5% 到 30.2% |
+| 未训练，提示词里给 1 道例题 | 500 | 32.0% | 28.1% 到 36.2% |
+| 未训练，2 道例题 | 500 | 33.0% | 29.0% 到 37.2% |
+| 未训练，4 道例题 | 500 | 19.6% | 16.4% 到 23.3% |
+| **训练后**，种子 0 | 500 | 82.6% | 79.0% 到 85.7% |
 
-{{RESULT_TEXT_ZH}}
+每一行用的都是同样的 500 道题，贪心解码。数据库来自四类训练中从没出现过的表结构。最上面的曲线用的是其中前 128 道。
+
+**它学会了什么。** 没训练过的模型会求一列的最大值；数行数、数缺失值的题能对一半左右；凡是要筛选、连表、排序的，几乎全错。训练之后这些都会了。
+它还学会了看报错：500 个 episode 里有 29 个遇到过报错，其中 12 个最后仍然答对；训练前是 22 个里对 0 个
+（[统计](results/behavior.txt)）。
+
+**它没学会什么。** 它从不先看几行数据再写查询，日期是什么格式，全凭表结构去猜。INTEGER 列里存的是 20240317，这类 20 道题全对。TEXT 列里可能是
+2024-03-17，也可能是 17/03/2024，它一律当成前一种：前一种 18 道全对，后一种 15 道全错。查询什么也没查到，它就回答 0。另外，查询不管用的时候，它常常原样再发一遍：
+有 22 个 episode 是这样，只对了 1 个。
+
+**没有发现钻空子。** 所有做对的题，答案都出现在最后一次查询的结果里。我们怎么找漏洞，见[踩过的坑](docs/what-went-wrong.zh-CN.md)。
 
 ![各题型的正确率](docs/assets/by-question.png)
 
 ### 消融实验
 
-{{ABLATION_TABLE_ZH}}
+| 只改一处 | 种子 0 | 种子 1 | 种子 2 |
+|---|---|---|---|
+| 参照：8 道题 × 8 次尝试，rank 8 | 73.4% |  |  |
 
 {{ABLATION_TEXT_ZH}}
 
@@ -119,11 +159,31 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 ### 时间和显存
 
-{{BUDGET_ZH}}
+| | | 出处 |
+|---|---|---|
+| 200 步，加上 21 次评测 | 47 分钟 | [sql-seed0.csv](results/sql-seed0.csv) |
+| 一步：采样 64 个 episode，再更新一次 | 9.1 s + 2.9 s | `rollout_s`、`update_s` |
+| 显存峰值 | 6.5 GB | `peak_gb` |
+| 权重，以及 64 行 × 704 个 token 的 cache | 1.1 GB + 4.8 GB | [bench.txt](results/bench.txt) |
+
+训练时这台笔记本还在忙别的事，而采样需要 CPU 去启动 GPU 上的 kernel，所以偏慢。机器比较空闲时的一次[试训](results/pilots/3-plateau.csv)，200 步用了
+39 分钟。
+
+采样能跑得够快，靠两件事（[bench.py](experiments/bench.py)）。一是把每一步解码录成 CUDA graph 再重放：64 行一步 24 ms，不录要 250 ms。二是注意力直接在 cache 上
+原地读取：每步 19 ms，复制 key 的写法要 65 ms，PyTorch 自带的分组注意力选项要 266 ms。
 
 ## 硬件
 
-{{HARDWARE_ZH}}
+| 显存 | 设置 | 峰值 |
+|---|---|---|
+| 8 GB | 默认即可，但要有约 7 GB 空闲，先关掉其他占用显卡的程序 | 6.5 GB |
+| 6 GB | `--rollout_batch 32`，每步分两批采样：前 4 步平均 12.2 s，不分批是 10.2 s | [3.8 GB](results/small-gpu.csv) |
+| 24 GB | 可以让 episode 更长（`--max_len 2048`），或者一次采更多（`--groups 24 --rollout_batch 192`） | 没测过，光 cache 就要 14 GB |
+
+大头是 cache：`rollout_batch` × `max_len` × 112 KB。
+
+在 Windows 上，显存还会计入“内存加页面文件”的总上限，一次训练最多占其中 11 GB。这个额度被别的程序用光时，GPU 明明有空闲，CUDA 也会报 out of memory。
+[我们就碰到过](docs/what-went-wrong.zh-CN.md)。
 
 ## 和其他项目比
 
@@ -142,7 +202,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 ## 局限
 
 - **题目是程序生成的。** 十种题型，十二类表结构。测试用的表结构是新的，题型不是。它不是通用的 text-to-SQL 模型，我们也没有在公开基准上测过。
-{{LIMIT_MONTH_ZH}}
+- **它只看表结构，不会先探查数据。** 需要连表求和的题大约只对一半；日期写成 17/03/2024 的题一道都不对，因为那得先看一眼数据。
 - **样本不大。** 主实验三个种子，消融实验一到两个。两个消融之间差几个百分点，属于噪声。
 - **单卡、单进程、短 episode。** 采样和更新互相等待。一个 episode 默认最多 704 个 token；cache 的大小是行数乘长度，长上下文放不下。
 - **只在 Qwen3-0.6B 上测过**，训练时关闭了思考。其他模型只要 transformers 支持、层的名字是常见的那几个、chat template 支持工具，应该也能用。

@@ -3,8 +3,8 @@ Put transcripts before and after training side by side.
 
     python experiments/transcripts.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
 
-Takes the first held-out task of every kind of question, so nobody has picked the good ones.
-Writes results/transcripts.md.
+Takes the first held-out task of every kind of question, so nobody has picked the good ones, and
+the example of the README. Writes results/transcripts.md.
 """
 
 import json
@@ -15,11 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from sql_env import QUESTIONS, SQL
 
-HEAD = """# Transcripts before and after training
+README_EXAMPLE = 308
+HEAD = f"""# Transcripts before and after training
 
 The first held-out task of every kind of question, played by the untrained model and by the model
-after 200 steps (seed 0), both greedy. Lines with `>` are written by the model, the indented ones
-come from the tools."""
+after 200 steps (seed 0), both greedy. The last one, task {README_EXAMPLE}, is the example of the
+README. We picked it because its first query fails. Lines with `>` are written by the model, the
+indented ones come from the tools."""
 
 
 def episodes(path: str) -> list[str]:
@@ -59,8 +61,9 @@ def show(episode: str) -> str:
 def main() -> None:
     before, after = map(episodes, sys.argv[1:3])
     out = [HEAD]
-    for tag in QUESTIONS:
-        i, env = next((i, e) for i in range(10**6) for e in [SQL(i, "test")] if e.tag == tag)
+    tags = [SQL(i, "test").tag for i in range(len(before))]
+    for i in [*map(tags.index, QUESTIONS), README_EXAMPLE]:
+        env = SQL(i, "test")
         out += ["", f"## {env.question}", "", f"Task {i}, right answer: {env.gold}"]
         for name, played in (("Before", before), ("After", after)):
             answer = turns(played[i])[-1][1]

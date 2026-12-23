@@ -16,6 +16,7 @@ with 8 GB (80 W).
 | `train-*.txt` | what the training runs printed, with the score for every kind of question |
 | `bench.txt`, `commit.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
 | [`transcripts.md`](transcripts.md) | whole episodes before and after training, one task for every kind of question |
+| `behavior.txt` | how often the model repeats a query, reads an error, handles a date format, counted in all transcripts |
 
 Columns of the csv files: `minutes` counts everything after the model is loaded, also the evaluations. `eval` is the success
 rate on 128 held-out tasks with its 95% interval. `reward`, `solved`, `turns`, `tokens` (sampled) and `length` are means
