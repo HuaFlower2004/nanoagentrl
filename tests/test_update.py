@@ -112,6 +112,23 @@ def test_clipping_stops_the_gradient_of_tokens_that_moved_too_far(tiny, episodes
     assert max(g.abs().max() for g in grads(model, params, good, no_clip)) > 0
 
 
+def test_logprobs_and_entropy_equal_those_of_the_plain_model(tiny):
+    model = tiny[0]
+    ids = torch.randint(3, 60, (3, 20))
+    row, col = torch.tensor([0, 0, 1, 2]), torch.tensor([1, 19, 7, 12])
+    logp, entropy = nano.token_logps(model, ids, row, col, temperature=0.7)
+    plain = torch.distributions.Categorical(logits=model(ids).logits[row, col - 1] / 0.7)
+    assert torch.allclose(logp, plain.log_prob(ids[row, col]), atol=1e-5)
+    assert torch.allclose(entropy, plain.entropy(), atol=1e-5)
+
+
+def test_a_long_gradient_is_shortened(tiny, episodes, cfg):
+    model, _, params = tiny
+    cfg.max_grad_norm = 1e-3
+    length = torch.cat([g.flatten() for g in grads(model, params, episodes, cfg)]).norm()
+    assert length == pytest.approx(1e-3, rel=1e-3)
+
+
 def test_first_ratio_is_one(tiny, episodes, cfg):
     """Before the first step the policy is the one that sampled, so new/old must be 1."""
     model, _, params = tiny
@@ -120,18 +137,24 @@ def test_first_ratio_is_one(tiny, episodes, cfg):
     assert stats["clipped"] == 0
 
 
-def test_kl_penalty_measures_the_distance_to_the_model_without_lora(tiny, episodes, cfg):
+def test_kl_penalty_pulls_back_to_the_model_without_lora(tiny, episodes, no_clip):
     model, _, params = tiny
-    cfg.kl_coef = 1.0
-    far = nano.update(model, torch.optim.SGD(params, lr=0.0), copy.deepcopy(episodes), cfg)[
-        "kl_ref"
+    no_clip.kl_coef = 1.0
+    for e in episodes:
+        e.reward = 1.0  # all advantages are 0, only the penalty is left
+    opt = torch.optim.Adam(params, lr=1e-3)
+    distance = [
+        nano.update(model, opt, copy.deepcopy(episodes), no_clip)["kl_ref"] for _ in range(6)
     ]
+    assert distance[0] > 1e-3
+    assert distance[-1] < 0.7 * distance[0]
+
     with torch.no_grad():
-        for p in params[1::2]:
-            p.zero_()  # B = 0: LoRA does nothing
-    near = nano.update(model, torch.optim.SGD(params, lr=0.0), episodes, cfg)["kl_ref"]
-    assert far > 1e-3
-    assert near == pytest.approx(0, abs=1e-6)
+        for b in params[1::2]:
+            b.zero_()  # now LoRA does nothing: no distance, and no pull in any direction
+    still = torch.optim.SGD(params, lr=0.0)
+    assert nano.update(model, still, copy.deepcopy(episodes), no_clip)["kl_ref"] < 1e-6
+    assert all(g.abs().max() < 1e-6 for g in grads(model, params, episodes, no_clip))
 
 
 def test_advantages(cfg):

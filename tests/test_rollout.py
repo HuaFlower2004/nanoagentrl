@@ -138,6 +138,20 @@ def test_max_turns_and_max_len_are_respected(tiny, cfg):
     assert max(len(e.ids) for e in episodes) == 120
 
 
+def test_tool_output_that_does_not_fit_ends_the_episode(tiny, cfg):
+    class Endless(Chatty):
+        def step(self, text):
+            return ["again " * 500], 0.0
+
+    model, tok, _ = tiny
+    cfg.max_len = 120
+    episodes = nano.rollout(model, tok, [Endless(s) for s in range(8)], cfg)
+    cut = [e for e in episodes if e.turns]
+    assert cut  # some rows did finish a turn and called the tool
+    assert all(len(e.ids) == len(e.mask) == len(e.logp) == 120 for e in cut)
+    assert all(e.done and e.reward == 0 and e.mask[-1] == 0 for e in cut)
+
+
 def test_prompt_longer_than_max_len_is_reported(tiny, cfg):
     model, tok, _ = tiny
     cfg.max_len = 10

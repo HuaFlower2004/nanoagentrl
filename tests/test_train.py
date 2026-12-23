@@ -8,6 +8,7 @@ import torch
 from transformers import AutoModelForCausalLM
 
 import nanoagentrl as nano
+import tiny
 
 
 def rows(path):
@@ -44,6 +45,27 @@ def test_resuming_gives_the_same_state_as_never_stopping(tmp_path):
     a, b = rows(tmp_path / "whole" / "log.csv"), rows(tmp_path / "parts" / "log.csv")
     b = [r for r in b if r["reward"]]  # the first part ends with an evaluation row
     assert [r["reward"] for r in a if r["reward"]] == [r["reward"] for r in b]
+
+
+def test_every_group_gets_a_new_question_and_evaluation_gets_test_tasks(tmp_path, monkeypatch):
+    built = []
+
+    class Spy(tiny.Digits):
+        def __init__(self, seed, split="train"):
+            built.append((split, seed))
+            super().__init__(seed, split)
+
+    monkeypatch.setattr(tiny, "Digits", Spy)
+    size = {"steps": 3, "groups": 4, "group_size": 5, "eval_n": 8, "eval_every": 3}
+    for seed in (0, 1):
+        nano.train(smoke(tmp_path / str(seed), seed=seed, **size))
+    trained = [seed for split, seed in built if split == "train"]
+    groups = [trained[i : i + 5] for i in range(0, len(trained), 5)]
+    assert len(groups) == 2 * 3 * 4
+    assert all(len(set(g)) == 1 for g in groups)
+    assert len({g[0] for g in groups}) == len(groups)
+    tested = [seed for split, seed in built if split == "test"]
+    assert tested == 4 * list(range(8))  # two evaluations in each run, always the same tasks
 
 
 def run(monkeypatch, *argv):
