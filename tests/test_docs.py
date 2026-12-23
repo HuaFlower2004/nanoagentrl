@@ -66,6 +66,28 @@ def test_the_example_in_the_docs_is_the_file_that_ran(page):
     assert re.search(r"```python\n(.*?)```", text, re.S)[1] == code
 
 
+@pytest.mark.parametrize("page", ["README.md", "README.zh-CN.md"])
+def test_the_transcript_in_the_readme_is_real(page):
+    squash = lambda text: re.sub(r"\s+", " ", text).strip()
+    real = squash((ROOT / "results" / "transcripts.md").read_text(encoding="utf-8"))
+    block = re.search(r"```\n(.*?)```", (ROOT / page).read_text(encoding="utf-8"), re.S)[1]
+    said = [part for part in re.split(r"^\S.*\n", block, flags=re.M) if ">" in part]
+    assert len(said) == 2
+    assert all(squash(part) in real for part in said)
+
+
+@pytest.mark.parametrize(("page", "zh"), [("README.md", False), ("README.zh-CN.md", True)])
+def test_the_scores_in_the_readme_come_from_the_results(page, zh):
+    from experiments import tables
+
+    text = (ROOT / page).read_text(encoding="utf-8")
+    assert tables.before_and_after(zh) in text
+    assert tables.ablations(zh) in text
+    scores = [tables.score(ROOT / "results" / f"{run}.txt")[:2] for run in tables.headline()]
+    mean = sum(solved / n for solved, n in scores) / len(scores)
+    assert f"{mean:.1%}" in text.split("```")[0]  # the sentence at the top
+
+
 def runs() -> list[tuple[str, str, str]]:
     """Every run in run_all.sh: train or evaluate, its name, its options."""
     text = (ROOT / "experiments" / "run_all.sh").read_text(encoding="utf-8")

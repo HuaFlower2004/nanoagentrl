@@ -21,6 +21,7 @@ Which ship has the most voyages?  （哪艘船出航次数最多？）
 
 训练前
   > sql  SELECT COUNT(*) AS num_voyages FROM sailings WHERE sailing_date IS NOT NULL
+         num_voyages
          155
   > 155
 
@@ -30,6 +31,7 @@ Which ship has the most voyages?  （哪艘船出航次数最多？）
   > sql  SELECT vessel, COUNT(*) AS num_voyages FROM harbor_list
          JOIN sailings ON harbor_list.id = sailings.vessel_id
          GROUP BY vessel ORDER BY num_voyages DESC LIMIT 1;
+         vessel | num_voyages
          Northern Horizon | 7
   > The ship "Northern Horizon" has the most voyages (7).
 ```

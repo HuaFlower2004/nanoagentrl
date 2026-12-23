@@ -22,6 +22,7 @@ tables  harbor_list (id, vessel, registered_in, hull_length, captain)
 
 before training
   > sql  SELECT COUNT(*) AS num_voyages FROM sailings WHERE sailing_date IS NOT NULL
+         num_voyages
          155
   > 155
 
@@ -31,6 +32,7 @@ after 47 minutes
   > sql  SELECT vessel, COUNT(*) AS num_voyages FROM harbor_list
          JOIN sailings ON harbor_list.id = sailings.vessel_id
          GROUP BY vessel ORDER BY num_voyages DESC LIMIT 1;
+         vessel | num_voyages
          Northern Horizon | 7
   > The ship "Northern Horizon" has the most voyages (7).
 ```
