@@ -150,7 +150,33 @@ at that moment, but 11 GB of commit. (Nobody looked at the first stop in time. T
 **Fix.** We waited for the other program and continued with `--resume`. The second stop had printed a stack trace, because
 recording a CUDA graph raises another kind of error than an allocation. Now both end with the same sentence, which says how to go on.
 
-## 10. Bugs that the tests caught
+## 10. One seed stopped exploring
+
+**Symptom.** Same code, same settings, another seed. Seed 0 ended at 82.6%, seed 1 at 62.8%. In the test there are 102 questions like
+"Which book has the highest number of pages?" and "Which book has the most loans?". Seed 0 solves 80 of them, seed 1 none.
+
+**Diagnosis.** We sampled 16 attempts at each of 32 training questions of both kinds, the way training does it
+([exploration.py](../experiments/exploration.py), [output](../results/exploration.txt)):
+
+| solved, of 512 attempts | "the highest ..." | "the most ..." |
+|---|---|---|
+| untrained | 20 | 3 |
+| seed 0 after 200 steps | 497 | 507 |
+| seed 1 after 200 steps | 0 | 0 |
+
+Seed 1 answers with the number of pages, not with the book. The query for that, `SELECT MAX(pages)`, is right for another kind of question. All
+8 attempts make the same mistake, all get 0, and equal rewards give no gradient. What a policy no longer tries, it cannot learn.
+
+The log shows it early. The entropy of the sampled tokens was 0.23 for seed 0 and 0.09 for seed 1 in steps 20 to 39, and 0.18 and 0.06 in
+steps 40 to 59. The untrained model finds the solution of "the most ..." in 3 of 512 attempts, so it is luck whether a run sees one before it settles.
+
+Seed 1 also has a strange habit. It begins every one of the 500 test episodes with a query on a table that does not exist, reads the error, and
+only then calls `schema`. That costs two turns. The reward does not count turns, so nothing speaks against it.
+
+**Fix.** None. The README shows all seeds. The next thing to try would be more variety among the attempts: a higher temperature, a bonus for entropy, or
+larger groups. We have not measured any of these.
+
+## 11. Bugs that the tests caught
 
 - The smoke test model did not learn. A random model with the usual initialization has a nearly flat output layer, and LoRA in front of a
   frozen flat output layer cannot sharpen it. Its weights are now ten times larger.

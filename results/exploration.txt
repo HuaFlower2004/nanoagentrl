@@ -1,0 +1,15 @@
+$ python experiments/exploration.py runs/sql-seed0/last.pt runs/sql-seed1/last.pt
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment sql_env:SQL
+
+untrained
+  largest    20 of 512 attempts solved,  8 of 32 questions at least once
+  busiest     3 of 512 attempts solved,  3 of 32 questions at least once
+
+runs/sql-seed0/last.pt
+  largest   497 of 512 attempts solved, 32 of 32 questions at least once
+  busiest   507 of 512 attempts solved, 32 of 32 questions at least once
+
+runs/sql-seed1/last.pt
+  largest     0 of 512 attempts solved,  0 of 32 questions at least once
+  busiest     0 of 512 attempts solved,  0 of 32 questions at least once

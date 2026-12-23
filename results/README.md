@@ -16,7 +16,7 @@ classes of `experiments/fewshot.py`. In that version the calculator was the defa
 | `calculator*` | 40 steps on [calculator.py](../calculator.py) |
 | `small-gpu.csv` | 4 steps with 32 rows at once instead of 64, to measure the memory |
 | `train-*.txt` | what the training runs printed, with the score for every kind of question |
-| `bench.txt`, `commit.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
+| `bench.txt`, `commit.txt`, `exploration.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
 | [`transcripts.md`](transcripts.md) | whole episodes before and after training, one task for every kind of question |
 | `behavior.txt` | how often the model repeats a query, reads an error, handles a date format, counted in all transcripts |
 

@@ -25,3 +25,12 @@ sql-seed0: 413 of 500 solved
   dates like 20240317      20 episodes, 20 solved
   without a source          0 episodes
 
+sql-seed1: 314 of 500 solved
+  one query                 9 episodes, 0 solved
+  the same query twice     47 episodes, 0 solved
+  an error on the way     500 episodes, 314 solved
+  dates like 2024-03-17    18 episodes, 17 solved
+  dates like 17/03/2024    15 episodes, 0 solved
+  dates like 20240317      20 episodes, 0 solved
+  without a source          0 episodes
+
