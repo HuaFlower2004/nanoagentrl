@@ -434,9 +434,9 @@ class SQL(Env):
         question = f"Which {self.family.thing[0]} has the most {self.family.event[1]}?"
         n_events = {t[0]: sum(e[1] == t[0] for e in self.events) for t in self.things}
         top = max(n_events, key=n_events.get)
-        if sorted(n_events.values())[-2] == n_events[top]:  # a tie: give one of them a clear lead
-            last, date = len(self.events), self.events[0][3]
-            self.events += [(last + n, top, self.family.amount[2], date) for n in (1, 2)]
+        for thing, n in n_events.items():
+            if n == n_events[top] and thing != top:  # a tie: take one event away from the others
+                self.events.remove(next(e for e in self.events if e[1] == thing))
         self.others = [t[1] for t in self.things]
         query = f"SELECT t.{self.label} FROM {self._joined()} GROUP BY t.id"
         return question, self.things[top - 1][1], f"{query} ORDER BY COUNT(*) DESC LIMIT 1"

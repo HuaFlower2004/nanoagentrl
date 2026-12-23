@@ -162,3 +162,19 @@ def test_no_constant_answer_scores_well():
     envs = [SQL(s) for s in range(600)]
     best = max(sum(e.score(str(guess)) for e in envs) / len(envs) for guess in range(0, 80))
     assert best < 0.05
+
+
+def test_the_position_of_a_row_does_not_give_the_answer_away():
+    """To break ties, extra events of the busiest thing were once appended at the end. So the thing
+    of the last event was the right answer in 39% of the tasks."""
+    envs = [e for e in map(SQL, range(3000)) if e.tag == "busiest"]
+    amount = lambda event: event[2]
+    for shortcut in (
+        lambda events: events[-1],
+        lambda events: events[0],
+        lambda events: max(events, key=amount),
+        lambda events: min(events, key=amount),
+        lambda events: min(reversed(events), key=amount),
+    ):
+        hits = sum(e.things[shortcut(e.events)[1] - 1][1] == e.gold for e in envs)
+        assert hits / len(envs) < 0.12
