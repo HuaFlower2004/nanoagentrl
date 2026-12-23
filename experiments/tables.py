@@ -66,6 +66,15 @@ def log(path: Path) -> list[dict]:
     return [rows[s] for s in sorted(rows)]
 
 
+def by_step(path: Path) -> dict[int, dict[str, float]]:
+    """Success rate for every kind of question at every evaluation of a training run."""
+    text, found = path.read_text(encoding="utf-8"), {}
+    for kinds, step in re.findall(r"held-out tasks solved: .*\n(.*)\nstep +(\d+)", text):
+        parts = re.findall(r"([a-z]+) (\d+)/(\d+)", kinds)
+        found[int(step)] = {kind: int(k) / int(n) for kind, k, n in parts}
+    return found
+
+
 def before_and_after(zh: bool = False, results: Path = RESULTS) -> str:
     head = ("tasks | solved | 95% interval", "题数 | 做对 | 95% 区间")[zh]
     rows = [f"| Qwen3-0.6B | {head} |", "|---|---|---|---|"]

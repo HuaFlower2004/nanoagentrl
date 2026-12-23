@@ -14,7 +14,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from tables import ABLATIONS, ablation, headline, log, score
+from matplotlib.colors import LinearSegmentedColormap
+from tables import ABLATIONS, ablation, by_step, headline, log, score
 
 BLUE, PALE, INK, GRAY, GRID = "#257de0", "#9dc8f7", "#191919", "#666666", "#e7e7e7"
 LINES = {
@@ -42,16 +43,17 @@ def curve(path: Path) -> list[tuple[float, float]]:
     return [(minutes, float(r["eval"])) for minutes, r in zip(before, rows) if r["eval"]]
 
 
-def figure(width: float, height: float, title: str, subtitle: str, left: float):
+def figure(height: float, title: str, subtitle: str, left: float, columns: int = 1):
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "text.color": INK})
-    fig, ax = plt.subplots(figsize=(width, height), dpi=200)
-    ax.spines[:].set_visible(False)
-    ax.tick_params(length=0, colors=GRAY)
-    ax.set_axisbelow(True)
+    fig, axes = plt.subplots(1, columns, figsize=(9.5, height), dpi=200, squeeze=False)
+    for ax in axes[0]:
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0, colors=GRAY)
+        ax.set_axisbelow(True)
     fig.text(0.02, 1 - 0.17 / height, title, fontsize=14, fontweight="bold", va="top")
     fig.text(0.02, 1 - 0.47 / height, subtitle, color=GRAY, va="top")
     fig.subplots_adjust(left=left, right=0.97, top=1 - 0.88 / height, bottom=0.4 / height)
-    return fig, ax
+    return fig, *axes[0]
 
 
 percent = lambda x, _=None: f"{x:.0%}"
@@ -64,7 +66,6 @@ def note(ax, text: str, xy: tuple[float, float], offset: tuple[float, float], **
 def learning_curve(results: Path, out: Path) -> None:
     curves = [curve(results / f"{s}.csv") for s in headline(results)]
     fig, ax = figure(
-        9.5,
         4.9,
         "Qwen3-0.6B learns to query databases it has never seen",
         "Held-out tasks solved, against minutes of training on a laptop RTX 4060 with 8 GB. "
@@ -95,7 +96,6 @@ def ablation_chart(results: Path, out: Path) -> None:
     mean = lambda found: sum(found) / len(found)
     rows = [rows[0], *sorted(rows[1:], key=lambda r: -mean(r[1]))]
     fig, ax = figure(
-        9.5,
         1.4 + 0.42 * len(rows),
         "One change at a time, 60 training steps",
         "Held-out tasks solved (500 tasks). Small dots are single seeds, the band is the range of "
@@ -124,7 +124,6 @@ def by_question(results: Path, out: Path) -> None:
     rate = lambda x: x[0] / x[1]
     tags = sorted(QUESTIONS, key=lambda t: -rate(after[t]))
     fig, ax = figure(
-        9.5,
         1.4 + 0.38 * len(tags),
         "Which questions it learned to answer",
         f"Held-out tasks solved before training (gray) and after it (blue, {len(seeds)} seeds)",
@@ -149,6 +148,30 @@ def by_question(results: Path, out: Path) -> None:
     fig.savefig(out / "by-question.png")
 
 
+def skills(results: Path, out: Path) -> None:
+    runs = [by_step(results / f"train-{s}.txt") for s in headline(results)]
+    tags = sorted(QUESTIONS, key=lambda t: -sum(run[max(run)][t] for run in runs))
+    fig, *axes = figure(
+        1.3 + 0.3 * len(tags),
+        "Skills appear one by one, and every seed has its own schedule",
+        "Held-out tasks solved, every 10 steps from 0 to 200. White is 0%, dark blue is 100%",
+        left=0.385,
+        columns=len(runs),
+    )
+    blues = LinearSegmentedColormap.from_list("blues", ["#f4f8fd", PALE, BLUE, "#0b3f7a"])
+    for i, (ax, run) in enumerate(zip(axes, runs)):
+        steps, style = sorted(run), {"edgecolors": "white", "lw": 1, "vmin": 0, "vmax": 1}
+        cells = [[run[s][t] for s in steps] for t in tags]
+        ax.pcolormesh(range(len(steps) + 1), range(len(tags) + 1), cells, cmap=blues, **style)
+        ax.set_title(f"seed {i}", fontsize=10, color=INK, loc="left")
+        hundreds = [s for s in steps if s % 100 == 0]
+        ax.set_xticks([steps.index(s) + 0.5 for s in hundreds], hundreds)
+        ax.set_yticks([y + 0.5 for y in range(len(tags))], [QUESTIONS[t] for t in tags])
+        ax.tick_params(axis="y", labelcolor=INK, labelleft=i == 0)
+        ax.invert_yaxis()
+    fig.savefig(out / "skills.png")
+
+
 if __name__ == "__main__":
     root = Path(__file__).parents[1]
     results = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "results"
@@ -157,4 +180,5 @@ if __name__ == "__main__":
     learning_curve(results, out)
     ablation_chart(results, out)
     by_question(results, out)
-    print(f"wrote learning-curve.png, ablations.png and by-question.png to {out}")
+    skills(results, out)
+    print(f"wrote learning-curve.png, ablations.png, by-question.png and skills.png to {out}")
