@@ -9,9 +9,9 @@ Train a small LLM to use tools with reinforcement learning. One readable file, o
 The model gets a question about a SQLite database that it has never seen. It has two tools: `schema` shows the
 tables, `sql` runs a query. It looks, writes a query, reads the result or the error, tries again, and answers.
 
-Qwen3-0.6B solves 26.2% of 500 held-out tasks before training and 82.6% after 47 minutes of
-reinforcement learning on a laptop RTX 4060 (mean of three seeds). The test databases come from schema families that
-never occur in training: no table or column name is the same, except `id` and `name`.
+Qwen3-0.6B solves 26.2% of 500 held-out tasks before training. After about 50 minutes of reinforcement learning on
+a laptop RTX 4060 it solves 72.7% (mean of two seeds: 82.6% and 62.8%). The test databases come from schema families that never
+occur in training: no table or column name is the same, except `id` and `name`.
 
 ```
 Which ship has the most voyages?
@@ -57,7 +57,7 @@ With an NVIDIA GPU with 8 GB you can train the real model. The first run downloa
 
 ```bash
 python nanoagentrl.py --steps 30          # 5 minutes: learn to chain two tools
-python nanoagentrl.py --env sql_env:SQL   # 47 minutes: the run in the figure
+python nanoagentrl.py --env sql_env:SQL   # 50 minutes: one curve of the figure
 python nanoagentrl.py --eval_only --load runs/sql/last.pt
 ```
 
@@ -143,30 +143,36 @@ laptop RTX 4060. The logs are in [results/](results).
 | untrained, 2 solved examples | 500 | 33.0% | 29.0% to 37.2% |
 | untrained, 4 solved examples | 500 | 19.6% | 16.4% to 23.3% |
 | **trained**, seed 0 | 500 | 82.6% | 79.0% to 85.7% |
+| **trained**, seed 1 | 500 | 62.8% | 58.5% to 66.9% |
 
 All rows use the same 500 tasks and greedy decoding. The databases come from four schema families that never occur in
 training. The curve at the top uses the first 128 of these tasks.
 
 **What it learned.** The untrained model finds the maximum of a column, solves about half of the questions that count rows
-or missing values, and fails at almost everything that needs a filter, a join or a sort. After training it does all of these. It
-also learned to read errors: 29 of the 500 episodes run into one, and 12 of them still end with the right answer. Before training
-that was 22 and 0 ([counts](results/behavior.txt)).
+or missing values, and fails at almost everything that needs a filter, a join or a sort. After training it filters without tripping over
+upper and lower case, checks for `NULL`, joins tables and groups rows. It also learned to read errors. Before training, none
+of the 22 episodes with a failed query ended well. With seed 0 it was 12 of 29 ([counts](results/behavior.txt)).
 
-**What it did not learn.** It never looks at a few rows before it writes the query. It guesses from the schema what a date looks like.
-An INTEGER column holds 20240317, and it solves all 20 of these tasks. A TEXT column holds 2024-03-17 or 17/03/2024, and it
-always assumes the first: 18 of 18 right, but 0 of 15. The query finds nothing, and it answers 0. And when a query does not work it
-often sends the same one again. That happens in 22 episodes, and only 1 of them is solved.
+**What it did not learn.** To look at a few rows before it writes the query. A TEXT column may hold 2024-03-17 or 17/03/2024. Every
+run assumes the first, finds nothing if it is the second, and answers wrong: 0 of 15 such tasks, with every seed. And when a query does
+not work, it often sends the same one again. That happens in 22 episodes of seed 0, and only 1 of them is solved.
 
 **No trick found.** In every solved task the answer was in the output of the last query. How we searched for shortcuts is in
 [what-went-wrong.md](docs/what-went-wrong.md).
 
 ![Success rate by kind of question](docs/assets/by-question.png)
 
+**The seed matters.** A kind of question stays near zero until a few attempts happen to solve it. Then it is learned within a few
+evaluations. With seed 1, two kinds go to zero instead and stay there. That policy fails in all of 1024 sampled attempts at such
+questions, and if all attempts fail there is nothing to learn from ([details](docs/what-went-wrong.md)).
+
+![Success rate of every kind of question over the training, one panel per seed](docs/assets/skills.png)
+
 ### Ablations
 
 | one change | seed 0 | seed 1 | seed 2 |
 |---|---|---|---|
-| reference: 8 questions x 8 attempts, rank 8 | 73.4% |  |  |
+| reference: 8 questions x 8 attempts, rank 8 | 73.4% | 54.2% |  |
 
 {{ABLATION_TEXT}}
 
