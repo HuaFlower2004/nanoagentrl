@@ -12,10 +12,11 @@ import nanoagentrl as nano
 def logps(model, episodes, temperature=1.0):
     """What the update computes for the sampled tokens of these episodes."""
     width = max(len(e.ids) for e in episodes)
-    pad = lambda xs: torch.tensor([x + [0] * (width - len(x)) for x in xs])
+    pad = lambda xs: torch.tensor([x + [0] * (width - len(x)) for x in xs], device=model.device)
     row, col = pad([e.mask for e in episodes]).nonzero(as_tuple=True)
     logp, _ = nano.token_logps(model, pad([e.ids for e in episodes]), row, col, temperature)
-    return logp, torch.tensor([e.logp[c] for e, c in zip((episodes[r] for r in row), col)])
+    then = torch.tensor([episodes[r].logp[c] for r, c in zip(row.tolist(), col.tolist())])
+    return logp.cpu(), then
 
 
 def turns_of(e):
