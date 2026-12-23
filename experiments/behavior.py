@@ -1,0 +1,53 @@
+"""
+Count what an agent does in the transcripts of an evaluation: queries, errors, date formats.
+
+    python experiments/behavior.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
+
+"without a source" are solved tasks whose answer was not in the last tool output. A policy that had
+found a way around the task would show up there.
+"""
+
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from transcripts import episodes, turns
+
+from sql_env import DATE_FORMATS, SQL
+
+
+def count(path: str) -> Counter:
+    """How many episodes have a property, and as (property, "solved") how many of them succeed."""
+    counts = Counter()
+    for i, episode in enumerate(episodes(path)):
+        env, said = SQL(i, "test"), turns(episode)
+        solved = env.score(said[-1][1]) == 1
+        outputs = [text for role, text in said if role == "tool"]
+        queries = [text for text in outputs if not text.startswith("CREATE TABLE")]
+        source = "\n".join(outputs).rpartition("\n")[2]  # the last row of the last output
+        found = {
+            "all": True,
+            "one query": len(queries) == 1,
+            "four queries or more": len(queries) >= 4,
+            "an error on the way": any(text.startswith("Error") for text in queries),
+            "without a source": solved and env.score(source) != 1,
+        }
+        if env.tag == "month":
+            found[env.date_format] = True
+        for name, true in found.items():
+            counts[name] += true
+            counts[name, "solved"] += true and solved
+    return counts
+
+
+if __name__ == "__main__":
+    dates = {name: stored.format(y=2024, m=3, d=17) for name, (stored, _) in DATE_FORMATS.items()}
+    for path in sys.argv[1:]:
+        c = count(path)
+        print(f"{Path(path).parent.name}: {c['all', 'solved']} of {c['all']} solved")
+        for name in ("one query", "four queries or more", "an error on the way"):
+            print(f"  {name:22} {c[name]:4} episodes, {c[name, 'solved']} solved")
+        for name, example in dates.items():
+            print(f"  dates like {example:11} {c[name]:4} episodes, {c[name, 'solved']} solved")
+        print(f"  {'without a source':22} {c['without a source']:4} episodes\n")

@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from tables import ABLATIONS, SEEDS, ablation, log, score
+from tables import ABLATIONS, ablation, headline, log, score
 
 BLUE, PALE, INK, GRAY, GRID = "#257de0", "#9dc8f7", "#191919", "#666666", "#e7e7e7"
 LINES = {
@@ -62,13 +62,13 @@ def note(ax, text: str, xy: tuple[float, float], offset: tuple[float, float], **
 
 
 def learning_curve(results: Path, out: Path) -> None:
-    curves = [curve(results / f"{s}.csv") for s in SEEDS]
+    curves = [curve(results / f"{s}.csv") for s in headline(results)]
     fig, ax = figure(
         9.5,
         4.9,
         "Qwen3-0.6B learns to query databases it has never seen",
         "Held-out tasks solved, against minutes of training on a laptop RTX 4060 with 8 GB. "
-        "Three seeds and their mean",
+        f"{len(curves)} seeds and their mean",
         left=0.065,
     )
     for points in curves:
@@ -91,6 +91,7 @@ def learning_curve(results: Path, out: Path) -> None:
 
 def ablation_chart(results: Path, out: Path) -> None:
     rows = [(ABLATIONS[name][0], [*ablation(name, results).values()]) for name in ABLATIONS]
+    rows = [r for r in rows if r[1]]
     mean = lambda found: sum(found) / len(found)
     rows = [rows[0], *sorted(rows[1:], key=lambda r: -mean(r[1]))]
     fig, ax = figure(
@@ -118,7 +119,7 @@ def ablation_chart(results: Path, out: Path) -> None:
 
 def by_question(results: Path, out: Path) -> None:
     before = score(results / "untrained.txt")[2]
-    seeds = [score(results / f"{s}.txt")[2] for s in SEEDS]
+    seeds = [score(results / f"{s}.txt")[2] for s in headline(results)]
     after = {t: tuple(sum(s[t][i] for s in seeds) for i in (0, 1)) for t in QUESTIONS}
     rate = lambda x: x[0] / x[1]
     tags = sorted(QUESTIONS, key=lambda t: -rate(after[t]))
@@ -126,8 +127,8 @@ def by_question(results: Path, out: Path) -> None:
         9.5,
         1.4 + 0.38 * len(tags),
         "Which questions it learned to answer",
-        "Held-out tasks solved before training (gray) and after it (blue, mean of three seeds)",
-        left=0.4,
+        f"Held-out tasks solved before training (gray) and after it (blue, {len(seeds)} seeds)",
+        left=0.43,
     )
     for y, tag in enumerate(tags):
         x0, x1 = rate(before[tag]), rate(after[tag])
@@ -140,7 +141,7 @@ def by_question(results: Path, out: Path) -> None:
                  color=GRAY, fontsize=9)  # fmt: skip
         note(ax, percent(x1), (max(x0, x1), y), (10, 0), fontsize=9)
     ax.set_yticks(range(len(tags)), [QUESTIONS[t] for t in tags])
-    ax.tick_params(axis="y", labelcolor=INK, pad=18)
+    ax.tick_params(axis="y", labelcolor=INK, pad=28)
     ax.invert_yaxis()
     ax.xaxis.set_major_formatter(percent)
     ax.set_xlim(-0.02, 1.06)

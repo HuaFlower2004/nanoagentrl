@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from nanoagentrl import wilson
 
 RESULTS = Path(__file__).parents[1] / "results"
-SEEDS = ("sql-seed0", "sql-seed1", "sql-seed2")
 SCORES = {  # file: label in English, in Chinese
     "untrained": ("untrained", "未训练"),
     "text1": ("untrained, 1 solved example in the prompt", "未训练，提示词里给 1 道例题"),
@@ -50,6 +49,11 @@ def score(path: Path) -> tuple[int, int, dict[str, tuple[int, int]]]:
     return int(k), int(n), {t: (int(a), int(b)) for t, a, b in kinds}
 
 
+def headline(results: Path = RESULTS) -> list[str]:
+    """The runs with different seeds that are averaged in the figures."""
+    return sorted(f.stem for f in results.glob("sql-seed*.csv"))
+
+
 def ablation(name: str, results: Path = RESULTS) -> dict[int, float]:
     """Success rate by seed."""
     scores = {int(f.stem[-1]): score(f) for f in results.glob(f"{name}-seed*.txt")}
@@ -66,6 +70,8 @@ def before_and_after(zh: bool = False, results: Path = RESULTS) -> str:
     head = ("tasks | solved | 95% interval", "题数 | 做对 | 95% 区间")[zh]
     rows = [f"| Qwen3-0.6B | {head} |", "|---|---|---|---|"]
     for name, label in SCORES.items():
+        if not (results / f"{name}.txt").exists():
+            continue
         k, n, _ = score(results / f"{name}.txt")
         low, high = wilson(k, n)
         between = (f"{low:.1%} to {high:.1%}", f"{low:.1%} 到 {high:.1%}")[zh]
@@ -78,6 +84,8 @@ def ablations(zh: bool = False, results: Path = RESULTS) -> str:
     rows = [f"| {head} |", "|---|---|---|---|"]
     for name, label in ABLATIONS.items():
         found = ablation(name, results)
+        if not found:
+            continue
         each = [f"{found[seed]:.1%}" if seed in found else "" for seed in range(3)]
         rows.append(f"| {label[zh]} | {' | '.join(each)} |")
     return "\n".join(rows)
@@ -90,7 +98,7 @@ def diagnostics(results: Path = RESULTS) -> str:
         "rollout and update per step | peak memory |",
         "|---|---|---|---|---|---|---|",
     ]
-    for name in SEEDS:
+    for name in headline(results):
         steps = log(results / f"{name}.csv")
         train = [r for r in steps if r["reward"]]
         mean = lambda key, part: sum(float(r[key]) for r in part) / len(part)

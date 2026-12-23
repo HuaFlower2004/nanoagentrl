@@ -1,11 +1,10 @@
 """
-Put transcripts before and after training side by side, and look for answers without a source.
+Put transcripts before and after training side by side.
 
     python experiments/transcripts.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
 
 Takes the first held-out task of every kind of question, so nobody has picked the good ones.
-Writes results/transcripts.md. Then counts the solved tasks in which the right answer was not in the
-result of the last query: a policy that found a way around the task would show up there.
+Writes results/transcripts.md.
 """
 
 import json
@@ -57,19 +56,6 @@ def show(episode: str) -> str:
     return "\n".join(lines)
 
 
-def without_source(played: list[str]) -> tuple[int, list[int]]:
-    """Number of solved tasks, and those whose answer the last tool output does not contain."""
-    solved, suspicious = 0, []
-    for i, episode in enumerate(played):
-        env, said = SQL(i, "test"), turns(episode)
-        if env.score(said[-1][1]) == 1:
-            solved += 1
-            seen = [text for role, text in said if role == "tool"]
-            if not seen or env.score(seen[-1].splitlines()[-1]) != 1:
-                suspicious.append(i)
-    return solved, suspicious
-
-
 def main() -> None:
     before, after = map(episodes, sys.argv[1:3])
     out = [HEAD]
@@ -83,9 +69,6 @@ def main() -> None:
     path = Path(__file__).parents[1] / "results" / "transcripts.md"
     path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {path.name}")
-    for name, played in (("before", before), ("after", after)):
-        solved, suspicious = without_source(played)
-        print(f"{name}: {solved} solved, {len(suspicious)} of them without a source: {suspicious}")
 
 
 if __name__ == "__main__":
