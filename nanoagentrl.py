@@ -121,6 +121,7 @@ class Env:
 
     def step(self, text: str) -> tuple[list[str], float]:
         """Take one finished model turn. Returns tool outputs to go on, ([], reward) at the end."""
+        text = text.rpartition("</think>")[2]  # thoughts are neither calls nor answers
         calls = re.findall(r"<tool_call>(.*?)</tool_call>", text, re.S)
         if not calls:
             return [], self.score(text)

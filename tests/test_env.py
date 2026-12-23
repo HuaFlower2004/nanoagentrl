@@ -89,6 +89,14 @@ def test_two_calls_in_one_turn_get_two_answers():
     assert Calculator(0).step(call(one) + call(two)) == (["2", "-2"], 0.0)
 
 
+def test_thoughts_are_neither_calls_nor_answers():
+    env = Calculator(0)
+    one = '{"name": "calc", "arguments": {"a": 1, "op": "+", "b": 1}}'
+    thought = f"<think>\nMaybe {call(one)} or {env.gold + 1}?\n</think>\n\n"
+    assert env.step(thought + str(env.gold)) == ([], 1.0)
+    assert env.step(thought + call(one)) == (["2"], 0.0)
+
+
 def test_load_env():
     assert nano.load_env("calculator:Calculator") is Calculator
     assert nano.load_env("sql_env:SQL").__name__ == "SQL"
