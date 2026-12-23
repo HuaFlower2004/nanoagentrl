@@ -19,7 +19,7 @@ from tables import ABLATIONS, SEEDS, ablation, log, score
 BLUE, PALE, INK, GRAY, GRID = "#257de0", "#9dc8f7", "#191919", "#666666", "#e7e7e7"
 LINES = {
     "untrained": "untrained",
-    "text1": "untrained, with a solved example in the prompt",
+    "text2": "untrained, with 2 solved examples in the prompt",
 }
 QUESTIONS = {
     "rows": "How many books are there?",
@@ -90,7 +90,7 @@ def learning_curve(results: Path, out: Path) -> None:
 
 
 def ablation_chart(results: Path, out: Path) -> None:
-    rows = [(label, ablation(name, results)) for name, label in ABLATIONS.items()]
+    rows = [(ABLATIONS[name][0], [*ablation(name, results).values()]) for name in ABLATIONS]
     mean = lambda found: sum(found) / len(found)
     rows = [rows[0], *sorted(rows[1:], key=lambda r: -mean(r[1]))]
     fig, ax = figure(

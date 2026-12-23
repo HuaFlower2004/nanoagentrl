@@ -1,10 +1,11 @@
 """
-Print the tables of the README from the scores in results/.
+Print the tables of the README, in both languages, from the scores in results/.
 
     python experiments/tables.py
 
-tests/test_docs.py checks that the README contains exactly these tables.
+tests/test_docs.py checks that the READMEs contain exactly these tables.
 """
+# ruff: noqa: RUF001 (Chinese punctuation)
 
 import csv
 import re
@@ -16,22 +17,28 @@ from nanoagentrl import wilson
 
 RESULTS = Path(__file__).parents[1] / "results"
 SEEDS = ("sql-seed0", "sql-seed1", "sql-seed2")
-BASELINES = {
-    "untrained": "untrained",
-    "text1": "untrained, 1 solved example in the prompt",
-    "text2": "untrained, 2 solved examples",
-    "text4": "untrained, 4 solved examples",
-    "thinking": "untrained, thinking switched on",
+SCORES = {  # file: label in English, in Chinese
+    "untrained": ("untrained", "未训练"),
+    "text1": ("untrained, 1 solved example in the prompt", "未训练，提示词里给 1 道例题"),
+    "text2": ("untrained, 2 solved examples", "未训练，2 道例题"),
+    "text4": ("untrained, 4 solved examples", "未训练，4 道例题"),
+    "thinking": ("untrained, thinking switched on", "未训练，打开思考"),
+    "sql-seed0": ("**trained**, seed 0", "**训练后**，种子 0"),
+    "sql-seed1": ("**trained**, seed 1", "**训练后**，种子 1"),
+    "sql-seed2": ("**trained**, seed 2", "**训练后**，种子 2"),
 }
 ABLATIONS = {
-    "ab-reference": "reference: 8 questions x 8 attempts, rank 8",
-    "ab-tools": "tool output counted in the loss",
-    "ab-batch": "baseline is the mean of the whole batch",
-    "ab-none": "no baseline",
-    "ab-16x4": "16 questions x 4 attempts",
-    "ab-4x16": "4 questions x 16 attempts",
-    "ab-rank2": "LoRA rank 2",
-    "ab-rank32": "LoRA rank 32",
+    "ab-reference": (
+        "reference: 8 questions x 8 attempts, rank 8",
+        "参照：8 道题 × 8 次尝试，rank 8",
+    ),
+    "ab-tools": ("tool output counted in the loss", "工具输出也算进 loss"),
+    "ab-batch": ("baseline is the mean of the whole batch", "baseline 用整批的平均"),
+    "ab-none": ("no baseline", "不用 baseline"),
+    "ab-16x4": ("16 questions x 4 attempts", "16 道题 × 4 次尝试"),
+    "ab-4x16": ("4 questions x 16 attempts", "4 道题 × 16 次尝试"),
+    "ab-rank2": ("LoRA rank 2", "LoRA rank 2"),
+    "ab-rank32": ("LoRA rank 32", "LoRA rank 32"),
 }
 
 
@@ -43,10 +50,10 @@ def score(path: Path) -> tuple[int, int, dict[str, tuple[int, int]]]:
     return int(k), int(n), {t: (int(a), int(b)) for t, a, b in kinds}
 
 
-def ablation(name: str, results: Path = RESULTS) -> list[float]:
-    """Success rate of every seed."""
-    scores = [score(f)[:2] for f in sorted(results.glob(f"{name}-seed*.txt"))]
-    return [k / n for k, n in scores]
+def ablation(name: str, results: Path = RESULTS) -> dict[int, float]:
+    """Success rate by seed."""
+    scores = {int(f.stem[-1]): score(f) for f in results.glob(f"{name}-seed*.txt")}
+    return {seed: k / n for seed, (k, n, _) in sorted(scores.items())}
 
 
 def log(path: Path) -> list[dict]:
@@ -55,22 +62,24 @@ def log(path: Path) -> list[dict]:
     return [rows[s] for s in sorted(rows)]
 
 
-def before_and_after(results: Path = RESULTS) -> str:
-    rows = ["| Qwen3-0.6B | tasks | solved | 95% interval |", "|---|---|---|---|"]
-    names = BASELINES | {s: f"**trained**, 200 steps, seed {s[-1]}" for s in SEEDS}
-    for name, label in names.items():
+def before_and_after(zh: bool = False, results: Path = RESULTS) -> str:
+    head = ("tasks | solved | 95% interval", "题数 | 做对 | 95% 区间")[zh]
+    rows = [f"| Qwen3-0.6B | {head} |", "|---|---|---|---|"]
+    for name, label in SCORES.items():
         k, n, _ = score(results / f"{name}.txt")
         low, high = wilson(k, n)
-        rows.append(f"| {label} | {n} | {k / n:.1%} | {low:.1%} to {high:.1%} |")
+        between = (f"{low:.1%} to {high:.1%}", f"{low:.1%} 到 {high:.1%}")[zh]
+        rows.append(f"| {label[zh]} | {n} | {k / n:.1%} | {between} |")
     return "\n".join(rows)
 
 
-def ablations(results: Path = RESULTS) -> str:
-    rows = ["| 60 steps, one change | solved | each seed |", "|---|---|---|"]
+def ablations(zh: bool = False, results: Path = RESULTS) -> str:
+    head = ("one change | seed 0 | seed 1 | seed 2", "只改一处 | 种子 0 | 种子 1 | 种子 2")[zh]
+    rows = [f"| {head} |", "|---|---|---|---|"]
     for name, label in ABLATIONS.items():
         found = ablation(name, results)
-        each = ", ".join(f"{p:.1%}" for p in found)
-        rows.append(f"| {label} | {sum(found) / len(found):.1%} | {each} |")
+        each = [f"{found[seed]:.1%}" if seed in found else "" for seed in range(3)]
+        rows.append(f"| {label[zh]} | {' | '.join(each)} |")
     return "\n".join(rows)
 
 
@@ -97,4 +106,7 @@ def diagnostics(results: Path = RESULTS) -> str:
 
 
 if __name__ == "__main__":
-    print(before_and_after() + "\n\n" + ablations() + "\n\n" + diagnostics())
+    sys.stdout.reconfigure(encoding="utf-8")
+    for table in (before_and_after(), ablations(), before_and_after(True), ablations(True)):
+        print(table + "\n")
+    print(diagnostics())
