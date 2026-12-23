@@ -6,6 +6,7 @@ untrained: 131 of 500 solved
   dates like 17/03/2024    15 episodes, 0 solved
   dates like 20240317      20 episodes, 0 solved
   without a source          0 episodes
+  length                  198 characters per episode
 
 text2: 165 of 500 solved
   one query               409 episodes, 158 solved
@@ -15,6 +16,17 @@ text2: 165 of 500 solved
   dates like 17/03/2024    15 episodes, 0 solved
   dates like 20240317      20 episodes, 0 solved
   without a source          0 episodes
+  length                  283 characters per episode
+
+thinking: 44 of 200 solved
+  one query               112 episodes, 26 solved
+  the same query twice     15 episodes, 2 solved
+  an error on the way      63 episodes, 17 solved
+  dates like 2024-03-17     6 episodes, 2 solved
+  dates like 17/03/2024     4 episodes, 0 solved
+  dates like 20240317       6 episodes, 0 solved
+  without a source          0 episodes
+  length                 4409 characters per episode
 
 sql-seed0: 413 of 500 solved
   one query               457 episodes, 398 solved
@@ -24,6 +36,7 @@ sql-seed0: 413 of 500 solved
   dates like 17/03/2024    15 episodes, 0 solved
   dates like 20240317      20 episodes, 20 solved
   without a source          0 episodes
+  length                  313 characters per episode
 
 sql-seed1: 314 of 500 solved
   one query                 9 episodes, 0 solved
@@ -33,4 +46,5 @@ sql-seed1: 314 of 500 solved
   dates like 17/03/2024    15 episodes, 0 solved
   dates like 20240317      20 episodes, 0 solved
   without a source          0 episodes
+  length                  347 characters per episode
 

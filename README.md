@@ -142,11 +142,13 @@ laptop RTX 4060. The logs are in [results/](results).
 | untrained, 1 solved example in the prompt | 500 | 32.0% | 28.1% to 36.2% |
 | untrained, 2 solved examples | 500 | 33.0% | 29.0% to 37.2% |
 | untrained, 4 solved examples | 500 | 19.6% | 16.4% to 23.3% |
+| untrained, thinking switched on | 200 | 22.0% | 16.8% to 28.2% |
 | **trained**, seed 0 | 500 | 82.6% | 79.0% to 85.7% |
 | **trained**, seed 1 | 500 | 62.8% | 58.5% to 66.9% |
 
-All rows use the same 500 tasks and greedy decoding. The databases come from four schema families that never occur in
-training. The curve at the top uses the first 128 of these tasks.
+All rows use the same tasks and greedy decoding. The databases come from four schema families that never occur in training. The
+curve at the top uses the first 128 tasks. Thinking does not help the untrained model: it writes 22 times as much
+text and solves no more of the first 200 tasks.
 
 **What it learned.** The untrained model finds the maximum of a column, solves about half of the questions that count rows
 or missing values, and fails at almost everything that needs a filter, a join or a sort. After training it filters without tripping over

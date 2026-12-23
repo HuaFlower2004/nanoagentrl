@@ -80,7 +80,7 @@ python experiments/exploration.py runs/sql-seed{0,1}/last.pt | tee results/explo
 
 # What the README shows
 python experiments/transcripts.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
-python experiments/behavior.py runs/{untrained,text2,sql-seed0,sql-seed1,sql-seed2}/eval.txt \
+python experiments/behavior.py runs/{untrained,text2,thinking,sql-seed{0,1,2}}/eval.txt \
   | tee results/behavior.txt
 python experiments/plot.py
 python experiments/tables.py

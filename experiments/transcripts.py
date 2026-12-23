@@ -24,9 +24,10 @@ README. We picked it because its first query fails. Lines with `>` are written b
 indented ones come from the tools."""
 
 
-def episodes(path: str) -> list[str]:
-    text = Path(path).read_text(encoding="utf-8")
-    return re.split(r"^===== .*\n", text, flags=re.M)[1:]
+def episodes(path: str) -> list[tuple[bool, str]]:
+    """(solved, transcript) of every task."""
+    parts = re.split(r"^===== .* reward (\S+)\n", Path(path).read_text("utf-8"), flags=re.M)
+    return [(float(reward) >= 1, text) for reward, text in zip(parts[1::2], parts[2::2])]
 
 
 def turns(episode: str) -> list[tuple[str, str]]:
@@ -65,10 +66,9 @@ def main() -> None:
     for i in [*map(tags.index, QUESTIONS), README_EXAMPLE]:
         env = SQL(i, "test")
         out += ["", f"## {env.question}", "", f"Task {i}, right answer: {env.gold}"]
-        for name, played in (("Before", before), ("After", after)):
-            answer = turns(played[i])[-1][1]
-            verdict = "solved" if env.score(answer) == 1 else "not solved"
-            out += ["", f"**{name}: {verdict}**", "", "```", show(played[i]), "```"]
+        for name, (solved, episode) in (("Before", before[i]), ("After", after[i])):
+            verdict = "solved" if solved else "not solved"
+            out += ["", f"**{name}: {verdict}**", "", "```", show(episode), "```"]
     path = Path(__file__).parents[1] / "results" / "transcripts.md"
     path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {path.name}")

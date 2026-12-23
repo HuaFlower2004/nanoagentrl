@@ -1,0 +1,6 @@
+$ python nanoagentrl.py --eval_only --eval_n 500 --out runs/thinking --env sql_env:SQL --thinking --max_turn_tokens 1200 --max_len 3000 --rollout_batch 14 --eval_n 200
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment sql_env:SQL
+held-out tasks solved: 44/200 = 22.0%, 95% interval 16.8% to 28.2%
+  average 2/21  busiest 0/13  count 1/23  largest 8/28  maximum 7/17  missing 1/23  month 2/16  never 1/14  rows 8/20  total 14/25
+all transcripts are in runs/thinking/eval.txt
