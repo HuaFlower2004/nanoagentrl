@@ -194,7 +194,7 @@ that it adds a bias. We leave it out. `--std_norm` turns it on.
 
 ## 8. The loss
 
-[`def update`](../nanoagentrl.py#L308) computes the log-probs of the sampled tokens again, this time
+[`def update`](../nanoagentrl.py#L496) computes the log-probs of the sampled tokens again, this time
 with gradients, and minimizes
 
 $$L = -\frac{1}{N} \sum_t \min\big(\rho_t A,\ \text{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, A\big),

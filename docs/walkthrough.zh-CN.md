@@ -165,7 +165,7 @@ $$A_i = R_i - \frac{1}{m}\sum_{j=1}^{m} R_j$$
 
 ## 8. loss
 
-[`def update`](../nanoagentrl.py#L308) 带着梯度重新算一遍采样 token 的 log-prob，然后最小化
+[`def update`](../nanoagentrl.py#L496) 带着梯度重新算一遍采样 token 的 log-prob，然后最小化
 
 $$L = -\frac{1}{N} \sum_t \min\big(\rho_t A,\ \text{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, A\big),
 \qquad \rho_t = \frac{\pi_\theta(x_t \mid x_{<t})}{\pi_{\text{old}}(x_t \mid x_{<t})}$$
