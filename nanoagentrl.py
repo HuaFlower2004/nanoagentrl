@@ -569,9 +569,9 @@ def evaluate(model, tok, env_cls: type[Env], cfg: Config) -> tuple[dict, list[Ep
     return {"eval": solved / cfg.eval_n, "eval_lo": low, "eval_hi": high}, episodes
 
 
-def write_samples(path: str, title: str, episodes: list[Episode], tok) -> None:
-    """Append transcripts. Read them: a curve cannot tell you that the reward is being gamed."""
-    with open(path, "a", encoding="utf-8") as f:
+def write_samples(path: str, title: str, episodes: list[Episode], tok, mode: str = "a") -> None:
+    """Save transcripts. Read them: a curve cannot tell you that the reward is being gamed."""
+    with open(path, mode, encoding="utf-8") as f:
         for e in episodes:
             text = tok.decode(e.ids)
             text = text[text.index("<|im_start|>user") :]
@@ -745,7 +745,7 @@ def main() -> None:
             _, episodes = evaluate(model, tok, env_cls, cfg)
             os.makedirs(cfg.out, exist_ok=True)
             path = os.path.join(cfg.out, "eval.txt")
-            write_samples(path, f"held-out, {cfg.load or 'untrained'}", episodes, tok)
+            write_samples(path, f"held-out, {cfg.load or 'untrained'}", episodes, tok, mode="w")
             print(f"all transcripts are in {path}")
         if cfg.export:
             merge_lora(model)

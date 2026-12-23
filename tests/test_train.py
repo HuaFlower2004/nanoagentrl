@@ -81,8 +81,9 @@ def test_a_checkpoint_can_be_evaluated_and_exported(tmp_path, monkeypatch, capsy
     flags = ("--load", tmp_path / "last.pt", "--out", tmp_path / "eval")
     run(monkeypatch, *flags, "--eval_only", "--export", tmp_path / "merged")
     assert f"{round(trained * 64)}/64 = {trained:.1%}" in capsys.readouterr().out
+    run(monkeypatch, *flags, "--eval_only", "--eval_n", "8")  # replaces the file of the last time
     transcripts = (tmp_path / "eval" / "eval.txt").read_text(encoding="utf-8")
-    assert transcripts.count("=====") == 64
+    assert transcripts.count("=====") == 8
 
     # The exported directory is a plain checkpoint: load it without LoRA, compare with the original.
     merged = AutoModelForCausalLM.from_pretrained(tmp_path / "merged", dtype=torch.float32)
