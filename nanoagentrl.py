@@ -464,6 +464,11 @@ class Episode:
     done: bool = False
 
 
+def sample(logp, greedy: bool):
+    # No top-k or top-p: they would sample from another distribution than the one we take log-probs of.
+    return logp.argmax(-1) if greedy else torch.multinomial(logp.exp(), 1)[:, 0]
+
+
 @torch.no_grad()
 def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> list[Episode]:
     """Play one episode per env.
@@ -476,7 +481,8 @@ def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> l
     prompts = [prompt_tokens(tok, e, cfg.thinking) for e in envs]
     prefix = os.path.commonprefix(prompts)  # system prompt and tool schemas
     start = len(prefix)
-    assert start < cfg.max_len, f"the prompt ({start} tokens) does not fit in max_len={cfg.max_len}"
+    if start >= cfg.max_len:
+        raise ValueError(f"the prompt has {start} tokens and does not fit into max_len={cfg.max_len}")
     episodes = [
         Episode(e, deque(p[start:]), prefix[:], [0] * start, [0.0] * start)
         for e, p in zip(envs, prompts, strict=True)
@@ -486,7 +492,7 @@ def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> l
 
     for t in range(start, cfg.max_len):
         logp = torch.log_softmax(logits / cfg.temperature, dim=-1)
-        token = logp.argmax(-1) if greedy else torch.multinomial(logp.exp(), 1)[:, 0]
+        token = sample(logp, greedy)
         known = torch.tensor([e.queue[0] if e.queue else -1 for e in rows], device=token.device)
         token = torch.where(known >= 0, known, token)
         token_logp = logp.gather(1, token[:, None])[:, 0]
@@ -771,15 +777,38 @@ def write_row(path: str, row: dict, new: bool) -> None:
         w.writerow({k: f"{v:.5g}" if isinstance(v, float) else v for k, v in row.items()})
 
 
+SMOKE = Config(
+    env="Digits",
+    model="tiny",
+    out="runs/smoke",
+    groups=8,
+    group_size=8,
+    max_len=80,
+    max_turn_tokens=24,
+    steps=20,
+    lr=0.01,
+    eval_every=10,
+    eval_n=64,
+    smoke=True,
+)
+
+
 def parse_args(argv: list[str]) -> Config:
+    defaults = SMOKE if "--smoke" in argv else Config()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     for f in fields(Config):
+        default = getattr(defaults, f.name)
         if f.type == "bool":
-            p.add_argument(f"--{f.name}", action="store_true")
+            p.add_argument(f"--{f.name}", action="store_true", default=default)
         else:
-            p.add_argument(f"--{f.name}", type={"int": int, "float": float, "str": str}[f.type], default=f.default)
+            kind = {"int": int, "float": float, "str": str}[f.type]
+            p.add_argument(f"--{f.name}", type=kind, default=default)
     return Config(**vars(p.parse_args(argv)))
 
 
-if __name__ == "__main__":
+def main() -> None:
     train(parse_args(sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    main()

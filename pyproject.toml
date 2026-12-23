@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nanoagentrl"
+version = "0.1.0"
+description = "Train a small LLM to use tools with reinforcement learning. One readable file, one 8 GB laptop GPU, one evening."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "HuaFlower2004" }]
+keywords = ["reinforcement-learning", "llm", "agents", "tool-use", "grpo", "lora", "education"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["torch>=2.5", "transformers>=5.0", "jinja2>=3.1"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.9", "matplotlib>=3.8"]
+
+[project.urls]
+Homepage = "https://github.com/HuaFlower2004/nanoagentrl"
+
+[project.scripts]
+nanoagentrl = "nanoagentrl:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["nanoagentrl.py", "sql_env.py"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not gpu and not network'"
+markers = [
+    "gpu: needs a CUDA GPU and the Qwen3-0.6B weights",
+    "network: downloads the Qwen3-0.6B tokenizer",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PT"]
+ignore = [
+    "E731",    # short lambdas next to their only use read better than nested defs
+    "RUF012",  # `tools` and `system` are class attributes on purpose
+    "B905",
+]

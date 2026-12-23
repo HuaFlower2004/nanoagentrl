@@ -1,0 +1,128 @@
+"""The rollout: token bookkeeping, log-probs, and independence of the rows in a batch."""
+
+import pytest
+import torch
+from conftest import Chatty
+
+import nanoagentrl as nano
+
+
+def turns_of(e):
+    """Split an episode into runs of equal mask: [(mask, tokens), ...]."""
+    runs = []
+    for i, m in zip(e.ids, e.mask, strict=True):
+        if not runs or runs[-1][0] != m or (m and runs[-1][1][-1] == EOS):
+            runs.append((m, []))
+        runs[-1][1].append(i)
+    return runs
+
+
+EOS = 2  # <|im_end|> in the tiny tokenizer
+
+
+def test_the_scenario_is_hard_enough(episodes, tiny):
+    """If rows did not differ in timing, the tests below would prove little."""
+    assert tiny[1].eos_token_id == EOS
+    assert len({len(e.ids) for e in episodes}) > 8
+    assert len({e.turns for e in episodes}) >= 3
+    first_tool_output = {e.ids.index(EOS, 40) for e in episodes if EOS in e.ids[40:]}
+    assert len(first_tool_output) > 5
+
+
+def test_rollout_logprobs_equal_training_logprobs(episodes, tiny, cfg):
+    """Same weights, two code paths: token by token with a cache, and whole sequences without one."""
+    model, _, _ = tiny
+    everything = [[int(p > 0 and lp != 0) for p, lp in enumerate(e.logp)] for e in episodes]
+    logp, _ = nano.token_logps(model, episodes, everything, cfg)
+    recorded = torch.tensor([lp for e in episodes for lp in e.logp if lp != 0])
+    assert len(recorded) > 1000
+    assert (logp - recorded).abs().max() < 2e-5
+
+
+@pytest.mark.parametrize("temperature", [0.7, 1.3])
+def test_logprobs_belong_to_the_distribution_we_sampled_from(tiny, cfg, temperature):
+    model, tok, _ = tiny
+    cfg.temperature = temperature
+    episodes = nano.rollout(model, tok, [Chatty(s) for s in range(4)], cfg)
+    logp, _ = nano.token_logps(model, episodes, [e.mask for e in episodes], cfg)
+    recorded = torch.tensor([lp for e in episodes for lp, m in zip(e.logp, e.mask, strict=True) if m])
+    assert (logp - recorded).abs().max() < 2e-5
+
+
+def test_a_batch_plays_each_episode_as_if_it_were_alone(episodes, tiny, cfg, monkeypatch):
+    """Replay every episode in a batch of one with the same sampled tokens: same ids, same log-probs."""
+    model, tok, _ = tiny
+    for seed, batched in enumerate(episodes):
+        start = len(nano.prompt_tokens(tok, Chatty(seed), False))
+        script = iter(batched.ids[start:])
+        monkeypatch.setattr(nano, "sample", lambda logp, greedy, s=script: torch.tensor([next(s)]))
+        (alone,) = nano.rollout(model, tok, [Chatty(seed)], cfg)
+        assert alone.ids == batched.ids
+        assert alone.mask == batched.mask
+        assert (alone.reward, alone.turns, alone.done) == (batched.reward, batched.turns, batched.done)
+        a, b = torch.tensor(alone.logp[start:]), torch.tensor(batched.logp[start:])
+        assert (a - b).abs().max() < 2e-5
+
+
+def test_every_token_is_accounted_for(episodes, tiny, cfg):
+    """An episode is prompt, sampled turn, tool output, sampled turn, ... and nothing else."""
+    _, tok, _ = tiny
+    for seed, e in enumerate(episodes):
+        env = Chatty(seed)
+        prompt = nano.prompt_tokens(tok, env, False)
+        assert e.ids[: len(prompt)] == prompt
+        assert not any(e.mask[: len(prompt)])
+        expected = prompt[:]
+        for m, tokens in turns_of(e):
+            if m:
+                expected += tokens
+                if tokens[-1] == EOS:
+                    observations, _ = env.step(tok.decode(tokens[:-1]))
+                    if observations:
+                        expected += nano.observation_tokens(tok, observations, False)
+        assert expected[: len(e.ids)] == e.ids
+        assert len(e.ids) == len(expected) or len(e.ids) == cfg.max_len
+
+
+def test_decoding_and_encoding_a_turn_changes_its_tokens(episodes, tiny):
+    """Why the token stream is never rebuilt from text. If this fails the other tests got weaker."""
+    _, tok, _ = tiny
+    turns = [tokens for e in episodes for m, tokens in turns_of(e) if m]
+    changed = [t for t in turns if tok.encode(tok.decode(t), add_special_tokens=False) != t]
+    assert len(changed) > 5
+    for t in changed:
+        assert tok.decode(tok.encode(tok.decode(t), add_special_tokens=False)) == tok.decode(t)
+
+
+def test_overlong_turn_ends_the_episode_without_reward(tiny, cfg):
+    model, tok, _ = tiny
+    cfg.max_turn_tokens = 3
+    episodes = nano.rollout(model, tok, [Chatty(s) for s in range(8)], cfg)
+    cut = [e for e in episodes if e.ids[-1] != EOS]
+    assert cut
+    assert all(e.done and e.reward == 0 and sum(e.mask[-3:]) == 3 for e in cut)
+
+
+def test_max_turns_and_max_len_are_respected(tiny, cfg):
+    model, tok, _ = tiny
+    cfg.max_turns, cfg.max_len = 2, 120
+    episodes = nano.rollout(model, tok, [Chatty(s) for s in range(16)], cfg)
+    assert max(e.turns for e in episodes) == 2
+    assert max(len(e.ids) for e in episodes) == 120
+
+
+def test_prompt_longer_than_max_len_is_reported(tiny, cfg):
+    model, tok, _ = tiny
+    cfg.max_len = 10
+    with pytest.raises(ValueError, match="max_len"):
+        nano.rollout(model, tok, [Chatty(0)], cfg)
+
+
+def test_greedy_is_deterministic_and_play_splits_batches(tiny, cfg):
+    model, tok, _ = tiny
+    cfg.batch = 3
+    envs = lambda: [Chatty(s) for s in range(7)]
+    split = nano.play(model, tok, envs(), cfg, greedy=True)
+    cfg.batch = 64
+    whole = nano.play(model, tok, envs(), cfg, greedy=True)
+    assert [e.ids for e in split] == [e.ids for e in whole]
