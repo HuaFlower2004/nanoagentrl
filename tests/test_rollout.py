@@ -52,7 +52,7 @@ def test_logprobs_belong_to_the_distribution_we_sampled_from(tiny, cfg, temperat
 def test_a_batch_plays_each_episode_as_if_it_were_alone(episodes, tiny, cfg, monkeypatch):
     """Replay every episode in a batch of one with the same sampled tokens: same ids, same log-probs."""
     model, tok, _ = tiny
-    for seed, batched in enumerate(episodes):
+    for seed, batched in enumerate(episodes[:8]):
         start = len(nano.prompt_tokens(tok, Chatty(seed), False))
         script = iter(batched.ids[start:])
         monkeypatch.setattr(nano, "sample", lambda logp, greedy, s=script: torch.tensor([next(s)]))

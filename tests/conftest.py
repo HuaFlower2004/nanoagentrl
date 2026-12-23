@@ -1,5 +1,6 @@
 """Everything here runs on CPU in float32 with a random two-layer model. No network, no GPU."""
 
+import copy
 import random
 
 import pytest
@@ -29,23 +30,31 @@ class Chatty(nano.Env):
 
 @pytest.fixture
 def cfg():
-    return nano.Config(model="tiny", groups=4, group_size=4, max_len=300, max_turn_tokens=60, lr=1e-2)
+    return nano.Config(model="tiny", groups=4, group_size=4, max_len=220, max_turn_tokens=60, lr=1e-2)
 
 
-@pytest.fixture
-def tiny(cfg):
-    """A random model whose LoRA layers already differ from the identity, as in the middle of a run."""
+@pytest.fixture(scope="session")
+def played():
+    """A random model whose LoRA layers already differ from the identity, as in the middle of a run,
+    and 16 episodes it played. Built once; every test gets its own copy."""
+    cfg = nano.Config(model="tiny", max_len=220, max_turn_tokens=60)
     model, tok = nano.load_model(cfg, "cpu")
     torch.manual_seed(0)
     params = nano.add_lora(model, cfg)
     with torch.no_grad():
         for p in params:
             p.add_(0.02 * torch.randn_like(p))
+    torch.manual_seed(1)
+    return model, tok, params, nano.rollout(model, tok, [Chatty(s) for s in range(16)], cfg)
+
+
+@pytest.fixture
+def tiny(played):
+    model, tok, params, _ = played
+    model, params = copy.deepcopy((model, params))  # together, so the copies stay the same tensors
     return model, tok, params
 
 
 @pytest.fixture
-def episodes(tiny, cfg):
-    model, tok, _ = tiny
-    torch.manual_seed(1)
-    return nano.rollout(model, tok, [Chatty(s) for s in range(16)], cfg)
+def episodes(played):
+    return copy.deepcopy(played[3])
