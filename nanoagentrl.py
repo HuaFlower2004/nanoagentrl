@@ -2,8 +2,8 @@
 nanoagentrl: train a small LLM to use tools with reinforcement learning, in one file.
 
     python nanoagentrl.py --smoke                              CPU, random tiny model, one minute
-    python nanoagentrl.py                                      Qwen3-0.6B learns to use a calculator
-    python nanoagentrl.py --env sql_env:SQL --out runs/sql     Qwen3-0.6B learns to query databases
+    python nanoagentrl.py --steps 40                           Qwen3-0.6B learns to use a calculator
+    python nanoagentrl.py --env sql_env:SQL                    Qwen3-0.6B learns to query databases
     python nanoagentrl.py --eval_only --load runs/sql/last.pt  success rate on held-out tasks
 
 One training step:
@@ -24,7 +24,6 @@ import importlib
 import json
 import math
 import os
-import random
 import re
 import sys
 import time
@@ -41,15 +40,15 @@ from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer
 
 @dataclass
 class Config:
-    env: str = "Calculator"  # a class in this file, or "module:Class"
+    env: str = "calculator:Calculator"  # module:Class
     model: str = "Qwen/Qwen3-0.6B"  # "tiny" is a random model that needs no download
-    out: str = "runs/calc"  # log.csv, samples.txt and last.pt go here
+    out: str = ""  # for log.csv, samples.txt and last.pt; runs/<class> if not given
     seed: int = 0
     # rollout
     groups: int = 8  # questions per step
     group_size: int = 8  # attempts per question; they share one baseline
     rollout_batch: int = 64  # episodes generated at once; times max_len it sizes the KV cache
-    max_len: int = 640  # tokens per episode, prompt and tool output included
+    max_len: int = 704  # tokens per episode, prompt and tool output included
     max_turn_tokens: int = 160  # a longer turn ends the episode without reward
     max_turns: int = 6
     temperature: float = 1.0
@@ -66,13 +65,13 @@ class Config:
     kl_coef: float = 0.0  # pull towards the untrained model, which is this model with LoRA off
     train_on_tools: bool = False  # ablation: treat tool output as if the model had written it
     # optimizer
-    steps: int = 100
+    steps: int = 200
     lr: float = 1e-4
     warmup: int = 5
     max_grad_norm: float = 1.0
     micro_tokens: int = 4096  # padded tokens per backward pass; sizes the memory of the update
     # evaluation and bookkeeping
-    eval_every: int = 20
+    eval_every: int = 10
     eval_n: int = 128
     save_every: int = 20
     load: str = ""  # start from, or evaluate, this checkpoint
@@ -142,48 +141,13 @@ class Env:
             return f"Error: {type(e).__name__}: {e}"[:200]
 
 
-class Calculator(Env):
-    """Nested arithmetic with a calculator that does one operation per call."""
-
-    system = (
-        "You compute the value of an arithmetic expression with a calculator that does one "
-        "operation on two numbers per call. Call it once for every operation, in the right order, "
-        "and use the results it returns in later calls. Then reply with the final number."
-    )
-    tools = [tool("calc", "Compute a op b. op is +, - or *.", a="number", op="string", b="number")]
-
-    def __init__(self, seed: int, split: str = "train") -> None:
-        rng = random.Random(f"calculator/{split}/{seed}")
-        value = rng.randint(11, 99)
-        text = str(value)
-        for i in range(rng.randint(1, 4)):
-            op, n = rng.choice("+-*"), rng.randint(11, 99)
-            text = f"({text})" if i else text
-            if rng.random() < 0.5:
-                text, value = f"{text} {op} {n}", self.compute(value, op, n)
-            else:
-                text, value = f"{n} {op} {text}", self.compute(n, op, value)
-        self.question, self.gold = f"What is {text}?", value
-
-    @staticmethod
-    def compute(a: float, op: str, b: float) -> float:
-        return {"+": a + b, "-": a - b, "*": a * b}[op]
-
-    def call(self, name: str, args: dict) -> str:
-        return f"{self.compute(float(args['a']), args['op'], float(args['b'])):.12g}"
-
-    def score(self, answer: str) -> float:
-        numbers = re.findall(r"-?\d+(?:\.\d+)?", answer.replace(",", ""))
-        return float(bool(numbers) and float(numbers[-1]) == self.gold)
-
-
 def load_env(name: str) -> type[Env]:
-    """Find a class in this file, or "module:Class" in a file in the current directory."""
-    module, _, cls = name.rpartition(":")
+    """Load "module:Class", where the module may be a file in the current directory."""
+    module, _, cls = name.partition(":")
     sys.path.insert(0, os.getcwd())
-    found = getattr(importlib.import_module(module or "nanoagentrl"), cls, None)
-    if found is None:
-        raise ValueError(f"there is no environment {cls} in {module or 'nanoagentrl'}")
+    found = getattr(importlib.import_module(module), cls, None)
+    if not isinstance(found, type) or not issubclass(found, Env):
+        raise ValueError(f"--env is module:Class with a subclass of Env, not {name}")
     return found
 
 
@@ -739,6 +703,7 @@ def parse_args(argv: list[str]) -> Config:
         return p.parse_args(argv)
 
     args = parse(SMOKE if "--smoke" in argv else Config())
+    args.out = args.out or f"runs/{args.env.rpartition(':')[2].lower()}"
     path = os.path.join(args.out, "last.pt") if args.resume else args.load
     if path:  # a checkpoint knows its settings, so only changes have to be typed again
         saved = Config(**torch.load(path, map_location="cpu", weights_only=True)["config"])
