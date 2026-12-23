@@ -105,3 +105,12 @@ def test_wilson_interval():
     assert nano.wilson(0, 100)[0] == pytest.approx(0, abs=1e-12)
     assert 0.03 < nano.wilson(0, 100)[1] < 0.04
     assert nano.wilson(100, 100)[1] == pytest.approx(1)
+
+
+def test_a_bug_in_an_environment_keeps_its_traceback(tmp_path, monkeypatch):
+    """Only mistakes on the command line are shortened. Hiding where a grader fails helps nobody."""
+    from tiny import Digits
+
+    monkeypatch.setattr(Digits, "step", lambda self, text: ([], float("not a number")))
+    with pytest.raises(ValueError, match="not a number"):
+        run(monkeypatch, "--smoke", "--out", tmp_path)

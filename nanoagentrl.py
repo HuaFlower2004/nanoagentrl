@@ -81,6 +81,11 @@ class Config:
     smoke: bool = False
 
 
+class UserError(ValueError):
+    """A mistake on the command line, which main() prints as one sentence. Any other error is a bug
+    and keeps its traceback, also one in your environment."""
+
+
 # ---- Environment: what you write to train on your own task
 
 
@@ -148,7 +153,7 @@ def load_env(name: str) -> type[Env]:
     sys.path.insert(0, os.getcwd())
     found = getattr(importlib.import_module(module), cls, None)
     if not isinstance(found, type) or not issubclass(found, Env):
-        raise ValueError(f"--env is module:Class with a subclass of Env, not {name}")
+        raise UserError(f"--env is module:Class with a subclass of Env, not {name}")
     return found
 
 
@@ -253,7 +258,7 @@ def add_lora(model, cfg: Config) -> list[nn.Parameter]:
             setattr(parent, name, lora)
             params += [lora.A, lora.B]
     if not params:
-        raise ValueError(f"the model has no linear layer called {cfg.lora_on} (--lora_on)")
+        raise UserError(f"the model has no linear layer called {cfg.lora_on} (--lora_on)")
     return params
 
 
@@ -381,7 +386,7 @@ def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> l
         episodes.append(Episode(env, ids, [0] * n, [math.nan] * n, prompt=n, start=n))
     longest = max(e.prompt for e in episodes)
     if longest >= cfg.max_len:
-        raise ValueError(f"max_len={cfg.max_len} is too small for a prompt of {longest} tokens")
+        raise UserError(f"max_len={cfg.max_len} is too small for a prompt of {longest} tokens")
     # The system prompt and the tool descriptions are the same in every row: compute them once.
     same = [len(set(column)) == 1 for column in zip(*(e.ids for e in episodes))]
     t = [*same, False].index(False)
@@ -634,7 +639,7 @@ def train(cfg: Config) -> None:
     log, samples, last = (os.path.join(cfg.out, f) for f in ("log.csv", "samples.txt", "last.pt"))
     if os.path.exists(log) and not cfg.resume:
         if not cfg.smoke:
-            raise ValueError(f"{cfg.out} already holds a run: add --resume or change --out")
+            raise UserError(f"{cfg.out} already holds a run: add --resume or change --out")
         os.remove(log)
     model, tok, params = setup(cfg)
     opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=0.0)
@@ -710,9 +715,9 @@ def parse_args(argv: list[str]) -> Config:
         saved = Config(**torch.load(path, map_location="cpu", weights_only=True)["config"])
         args = parse(replace(saved, load="", resume=False, eval_only=False, export=""))
     if min(args.groups, args.group_size, args.rollout_batch) < 1:
-        raise ValueError("--groups, --group_size and --rollout_batch must be at least 1")
+        raise UserError("--groups, --group_size and --rollout_batch must be at least 1")
     if args.baseline not in ("group", "batch", "none"):
-        raise ValueError(f"--baseline is group, batch or none, not {args.baseline}")
+        raise UserError(f"--baseline is group, batch or none, not {args.baseline}")
     return Config(**vars(args))
 
 
@@ -740,7 +745,7 @@ def main() -> None:
         sys.exit("stopped. Continue from the last checkpoint with --resume and the same --out")
     except torch.cuda.OutOfMemoryError:
         sys.exit("out of GPU memory: lower --rollout_batch or --max_len, or --micro_tokens")
-    except (ValueError, OSError, ImportError) as e:
+    except (UserError, OSError, ImportError) as e:
         sys.exit(f"error: {str(e).strip().splitlines()[0]}")
 
 
