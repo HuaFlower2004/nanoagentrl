@@ -46,6 +46,11 @@ def attention(batch: int = 32, heads: int = 16, kv_heads: int = 8, dim: int = 12
 @torch.no_grad()
 def decoding(model, steps: int = 60) -> None:
     print("\none decoding step of Qwen3-0.6B with 300 to 360 tokens in the cache")
+    engine = nano.Engine(model, 1, 384)
+    with torch.profiler.profile() as profile:
+        engine.forward(torch.ones(1, 1, dtype=torch.long, device="cuda"), engine.slots[:1], 384)
+    launches = ("cudaLaunchKernel", "cuLaunchKernel")
+    print(f"  starts {sum(e.count for e in profile.key_averages() if e.key in launches)} kernels")
     for batch in (1, 16, 64):
         ids = torch.randint(1000, 5000, (batch, 300 + steps), device="cuda")
         ids[:, :300] = ids[0, :300]

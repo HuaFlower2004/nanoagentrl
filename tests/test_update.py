@@ -28,6 +28,30 @@ def no_clip(cfg):
     return cfg
 
 
+def test_gradient_equals_a_naive_implementation(tiny, episodes, no_clip):
+    """One episode at a time and token by token, straight from the formula in the walkthrough."""
+    model, _, params = tiny
+    size = no_clip.group_size
+    for i, e in enumerate(episodes):
+        e.reward = float(i < size or i % 3 == 0)  # all attempts of the first group are solved
+    fast = grads(model, params, copy.deepcopy(episodes), no_clip)
+
+    loss, n_tokens = 0.0, sum(sum(e.mask) for e in episodes)
+    for i, e in enumerate(episodes):
+        group = episodes[i // size * size :][:size]
+        advantage = e.reward - sum(x.reward for x in group) / size
+        logp = torch.log_softmax(model(torch.tensor([e.ids])).logits[0], dim=-1)
+        for t in range(e.prompt, len(e.ids)):
+            if e.mask[t]:
+                ratio = (logp[t - 1, e.ids[t]] - e.logp[t]).exp()
+                loss = loss - min(ratio * advantage, ratio.clamp(0.8, 1.2) * advantage) / n_tokens
+    model.zero_grad()
+    loss.backward()
+    for a, p in zip(fast, params, strict=True):
+        assert torch.allclose(a, p.grad, atol=1e-6, rtol=1e-3)
+    assert max(g.abs().max() for g in fast) > 1e-4
+
+
 def test_only_sampled_tokens_are_in_the_loss(tiny, episodes, no_clip):
     """Poison the recorded log-prob of every prompt and tool token: nothing may change."""
     model, _, params = tiny
