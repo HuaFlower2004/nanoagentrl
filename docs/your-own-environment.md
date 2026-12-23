@@ -64,9 +64,15 @@ python nanoagentrl.py --eval_only --load runs/staff/last.pt
 
 The untrained model answers exactly the questions without a manager: 126 of 500, and not one of the others. It looks up both
 facts at once, before it knows whom the second question is about. After training it solves all 500, with names that never
-occurred in training. Three steps of a chain appear only after two steps work ([log](../results/staff.csv)):
+occurred in training. Chains of three appear only after chains of two work
+([output of the run](../results/train-staff.txt)):
 
-{{STAFF_TABLE}}
+| step | minutes | no manager | 1 manager | 2 managers | 3 managers |
+|---|---|---|---|---|---|
+| 0 | 0 | 35/35 | 0/34 | 0/32 | 0/27 |
+| 10 | 1.8 | 35/35 | 34/34 | 24/32 | 1/27 |
+| 20 | 3.6 | 35/35 | 34/34 | 32/32 | 19/27 |
+| 30 | 5.2 | 35/35 | 34/34 | 32/32 | 27/27 |
 
 ## Before you train
 

@@ -6,6 +6,7 @@ Print the tables of the README from the scores in results/.
 tests/test_docs.py checks that the README contains exactly these tables.
 """
 
+import csv
 import re
 import sys
 from pathlib import Path
@@ -48,6 +49,12 @@ def ablation(name: str, results: Path = RESULTS) -> list[float]:
     return [k / n for k, n in scores]
 
 
+def log(path: Path) -> list[dict]:
+    """The rows of a run in order. If a resumed run repeats a step, the last row counts."""
+    rows = {int(r["step"]): r for r in csv.DictReader(path.open(encoding="utf-8"))}
+    return [rows[s] for s in sorted(rows)]
+
+
 def before_and_after(results: Path = RESULTS) -> str:
     rows = ["| Qwen3-0.6B | tasks | solved | 95% interval |", "|---|---|---|---|"]
     names = BASELINES | {s: f"**trained**, 200 steps, seed {s[-1]}" for s in SEEDS}
@@ -67,5 +74,27 @@ def ablations(results: Path = RESULTS) -> str:
     return "\n".join(rows)
 
 
+def diagnostics(results: Path = RESULTS) -> str:
+    """What the walkthrough says about dead groups, ratios, time and memory."""
+    rows = [
+        "| run | minutes | groups that agree, first 20 steps | last 20 steps | mean ratio error | "
+        "rollout and update per step | peak memory |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name in SEEDS:
+        steps = log(results / f"{name}.csv")
+        train = [r for r in steps if r["reward"]]
+        mean = lambda key, part: sum(float(r[key]) for r in part) / len(part)
+        live = [r for r in train if float(r["dead_groups"]) < 1]
+        rows.append(
+            f"| {name} | {float(steps[-1]['minutes']):.1f} | "
+            f"{mean('dead_groups', train[:20]):.0%} | {mean('dead_groups', train[-20:]):.0%} | "
+            f"{mean('ratio_err', live):.4f} | "
+            f"{mean('rollout_s', train):.1f} s + {mean('update_s', train):.1f} s | "
+            f"{max(float(r['peak_gb']) for r in steps):.1f} GB |"
+        )
+    return "\n".join(rows)
+
+
 if __name__ == "__main__":
-    print(before_and_after() + "\n\n" + ablations())
+    print(before_and_after() + "\n\n" + ablations() + "\n\n" + diagnostics())

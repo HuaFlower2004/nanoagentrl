@@ -78,7 +78,13 @@ position id 每一行都是 0、1、2……，也不需要特殊处理。
 每两个 query 头共用一个 key/value 头。常见写法是把 key 和 value 复制一份给每个 query 头。解码时每次只有一个新
 token，反过来做更划算：把共用同一个头的两个 query 当成两个 query 位置，cache 原地读，不用复制。
 
-{{BENCH_ATTENTION_ZH}}
+| 解码一步，28 层注意力，32 行 | cache 里 400 个 token | 800 个 token |
+|---|---|---|
+| PyTorch 的 `enable_gqa=True` | 147 ms | 266 ms |
+| 给每个 query 头复制 key 和 value | 46 ms | 65 ms |
+| 本仓库 | 23 ms | 19 ms |
+
+第一行这么慢，是因为 Windows 版 PyTorch 没有编译 flash attention。
 
 ## 5. LoRA
 
@@ -129,10 +135,14 @@ token 接到列表后面。这时列表会比 cache 长，cache 在后面几步�
 
 ### 为什么要用 CUDA graph
 
-cache 归 [`class Engine`](../nanoagentrl.py#L290) 管。这个模型解码一步要启动大约 3000 个很小的 GPU 程序（kernel），
+cache 归 [`class Engine`](../nanoagentrl.py#L290) 管。这个模型解码一步要启动 2964 个很小的 GPU 程序（kernel），
 从 Python 里一个个启动，比它们真正运行还慢：
 
-{{BENCH_DECODE_ZH}}
+| 解码一步 | 逐个启动 | 录制后重放 |
+|---|---|---|
+| 1 行 | 233 ms | 13 ms |
+| 16 行 | 249 ms | 17 ms |
+| 64 行 | 250 ms | 24 ms |
 
 CUDA graph 把这些启动录下来一次，之后整体重放。录制要求形状固定，所以每一步读的 cache 窗口都是 64 的倍数，还没写的格子
 用 mask 遮住。重放得到的 logits 和直接算逐位相同（[test_gpu.py](../tests/test_gpu.py)）。
@@ -179,7 +189,14 @@ $|\rho_t - 1|$ 的平均值，第一步应该接近 0。如果不是，说明采
 **显存。** 词表有 151,936 个词，float32 的 logits 每个位置就要 0.6 MB。[`def token_logps`](../nanoagentrl.py#L463)
 只让采样 token 的位置过输出层，每 256 个一块，反向时重算。各层再用 gradient checkpointing，省下其余的部分。
 
-{{BENCH_UPDATE_ZH}}
+| gradient checkpointing | 每次反向的 token 数 | 速度 | 显存峰值 |
+|---|---|---|---|
+| 开 | 4096（默认） | 3285 token/s | 1.84 GB |
+| 开 | 16384 | 2867 token/s | 3.23 GB |
+| 关 | 2048 | 3044 token/s | 5.13 GB |
+| 关 | 4096 | | 显存不足 |
+
+这些数字都来自 [bench.py](../experiments/bench.py)（[输出](../results/bench.txt)），测的时候 CPU 上还跑着别的程序。
 
 ## 9. 评测
 

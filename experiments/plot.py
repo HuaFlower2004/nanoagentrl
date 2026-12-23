@@ -5,7 +5,6 @@ Draw the figures of the README from the logs in results/.
     python experiments/plot.py [results] [docs/assets]
 """
 
-import csv
 import sys
 from pathlib import Path
 
@@ -15,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from tables import ABLATIONS, SEEDS, ablation, score
+from tables import ABLATIONS, SEEDS, ablation, log, score
 
 BLUE, PALE, INK, GRAY, GRID = "#257de0", "#9dc8f7", "#191919", "#666666", "#e7e7e7"
 LINES = {
@@ -37,13 +36,10 @@ QUESTIONS = {
 
 
 def curve(path: Path) -> list[tuple[float, float]]:
-    """(minutes before the evaluation, success rate). If a resumed run repeats a step, the last row
-    counts."""
-    rows = {int(r["step"]): r for r in csv.DictReader(path.open(encoding="utf-8"))}
-    done = [0.0, *(float(rows[s]["minutes"]) for s in sorted(rows))]
-    return [
-        (done[i], float(rows[s]["eval"])) for i, s in enumerate(sorted(rows)) if rows[s]["eval"]
-    ]
+    """(minutes before the evaluation, success rate)"""
+    rows = log(path)
+    before = [0.0, *(float(r["minutes"]) for r in rows)]
+    return [(minutes, float(r["eval"])) for minutes, r in zip(before, rows) if r["eval"]]
 
 
 def figure(width: float, height: float, title: str, subtitle: str, left: float):

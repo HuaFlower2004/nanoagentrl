@@ -92,7 +92,13 @@ head. The usual implementation copies keys and values for every query head. For 
 do it the other way round: two query heads look at one key/value head as if they were two query
 positions, and the cache is read in place.
 
-{{BENCH_ATTENTION}}
+| attention of all 28 layers for one decoding step, 32 rows | 400 tokens in the cache | 800 tokens |
+|---|---|---|
+| PyTorch with `enable_gqa=True` | 147 ms | 266 ms |
+| keys and values copied for every query head | 46 ms | 65 ms |
+| this repo | 23 ms | 19 ms |
+
+The first row is that slow because the Windows build of PyTorch has no flash attention.
 
 ## 5. LoRA
 
@@ -152,10 +158,14 @@ the one whose log-prob enters the loss.
 
 ### Why there is a CUDA graph
 
-[`class Engine`](../nanoagentrl.py#L290) owns the cache. A decoding step of this model starts about 3000
+[`class Engine`](../nanoagentrl.py#L290) owns the cache. A decoding step of this model starts 2964
 small GPU programs (kernels). Starting them from Python takes longer than running them:
 
-{{BENCH_DECODE}}
+| one decoding step | started one by one | recorded and replayed |
+|---|---|---|
+| 1 row | 233 ms | 13 ms |
+| 16 rows | 249 ms | 17 ms |
+| 64 rows | 250 ms | 24 ms |
 
 A CUDA graph records the launches once and replays them as one unit. The recording needs fixed
 shapes. So a step always reads a window of the cache whose size is a multiple of 64, and a mask hides the
@@ -218,7 +228,15 @@ for free by switching LoRA off. DAPO leaves the penalty out, and so do we by def
 layer, in chunks of 256, and recomputes each chunk in the backward pass. The rest of the memory is
 saved by gradient checkpointing in the layers.
 
-{{BENCH_UPDATE}}
+| gradient checkpointing | tokens per backward pass | speed | peak memory |
+|---|---|---|---|
+| on | 4096 (default) | 3285 tokens/s | 1.84 GB |
+| on | 16384 | 2867 tokens/s | 3.23 GB |
+| off | 2048 | 3044 tokens/s | 5.13 GB |
+| off | 4096 | | out of memory |
+
+All these numbers come from [bench.py](../experiments/bench.py) ([output](../results/bench.txt)), measured while other programs kept the
+CPU busy.
 
 ## 9. Evaluation
 
