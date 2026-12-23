@@ -6,11 +6,9 @@
 
 ![测试题正确率随训练时间的变化](docs/assets/learning-curve.png)
 
-模型拿到一个从没见过的 SQLite 数据库和一个问题，手里有两个工具：`schema` 显示表结构，`sql` 执行查询。它先看表，写查询，读结果或报错，
-不对就再试，最后给出答案。
+模型拿到一个从没见过的 SQLite 数据库和一个问题，手里有两个工具：`schema` 显示表结构，`sql` 执行查询。它先看表，写查询，读结果或报错，不对就再试，最后给出答案。
 
-训练前，Qwen3-0.6B 在 500 道测试题里做对 26.2%；在笔记本 RTX 4060 上做 47 分钟强化学习之后，做对 82.6%（三个种子的平均）。
-测试用的数据库来自训练时没出现过的几类表结构，除了 `id` 和 `name`，表名和列名没有一个相同。
+训练前，Qwen3-0.6B 在 500 道测试题里做对 26.2%；在笔记本 RTX 4060 上做 47 分钟强化学习之后，做对 82.6%（三个种子的平均）。测试用的数据库来自训练时没出现过的几类表结构，除了 `id` 和 `name`，表名和列名没有一个相同。
 
 ```
 Which ship has the most voyages?  （哪艘船出航次数最多？）
@@ -60,17 +58,13 @@ python nanoagentrl.py --eval_only --load runs/sql/last.pt
 
 Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://pytorch.org/get-started/locally/) 查好安装命令。
 
-5 分钟的那次训练，问的是“Ada 的经理的经理在哪个房间？”这类问题。没训练过的模型会把所有查询一次发出去，那时它还不知道第二次该查谁，所以只会做
-不涉及经理的题：128 道里对 35 道。30 步之后，它学会了一个人一个人往上查，128 道全对，而且测试用的人名在训练里从没出现过
-（[输出](results/train-staff.txt)）。
+5 分钟的那次训练，问的是“Ada 的经理的经理在哪个房间？”这类问题。没训练过的模型会把所有查询一次发出去，那时它还不知道第二次该查谁，所以只会做不涉及经理的题：128 道里对 35 道。30 步之后，它学会了一个人一个人往上查，128 道全对，而且测试用的人名在训练里从没出现过（[输出](results/train-staff.txt)）。
 
-如果只想要命令行工具，`pip install git+https://github.com/HuaFlower2004/nanoagentrl` 会装好 `nanoagentrl` 命令。不过这个仓库的
-重点是那个文件本身。
+如果只想要命令行工具，`pip install git+https://github.com/HuaFlower2004/nanoagentrl` 会装好 `nanoagentrl` 命令。不过这个仓库的重点是那个文件本身。
 
 ## 文件里有什么
 
-[nanoagentrl.py](nanoagentrl.py) 连注释一共 771 行，可以从头读到尾。依赖只有 torch，以及 transformers（只用它的权重、层和 tokenizer）。
-背后没有 RL 库，没有 LoRA 库，也没有推理引擎。
+[nanoagentrl.py](nanoagentrl.py) 连注释一共 771 行，可以从头读到尾。依赖只有 torch，以及 transformers（只用它的权重、层和 tokenizer）。背后没有 RL 库，没有 LoRA 库，也没有推理引擎。
 
 | 行 | 部分 | 做什么 |
 |---|---|---|
@@ -83,8 +77,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 | [548-578](nanoagentrl.py#L548-L578) | Evaluation | 正确率和区间，保存对话 |
 | [581-771](nanoagentrl.py#L581-L771) | Training loop | 日志、checkpoint、断点续跑、命令行 |
 
-环境各自放在单独的文件里：快速上手用的 [staff_env.py](staff_env.py)，还有 [sql_env.py](sql_env.py) 和
-[calculator.py](calculator.py)。自己写一个大约 30 行，[做法在这里](docs/your-own-environment.zh-CN.md)。
+环境各自放在单独的文件里：快速上手用的 [staff_env.py](staff_env.py)，还有 [sql_env.py](sql_env.py) 和 [calculator.py](calculator.py)。自己写一个大约 30 行，[做法在这里](docs/your-own-environment.zh-CN.md)。
 
 其余的看文档：
 
@@ -108,22 +101,17 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 容易写错的几处，以及它们在哪里：
 
-- **采样时是哪些 token，训练时就用哪些。** 写完的一轮不会变成文字再重新 tokenize。对 Qwen3 来说，那样做会改动每一个
-  episode（[实测](docs/walkthrough.zh-CN.md)）。只有新增的工具输出才需要编码：[`def observation_tokens`](nanoagentrl.py#L174)。
+- **采样时是哪些 token，训练时就用哪些。** 写完的一轮不会变成文字再重新 tokenize。对 Qwen3 来说，那样做会改动每一个 episode（[实测](docs/walkthrough.zh-CN.md)）。只有新增的工具输出才需要编码：[`def observation_tokens`](nanoagentrl.py#L174)。
 - **只有采样出来的 token 进 loss。** prompt 和工具输出不是模型写的：[`def loss_mask`](nanoagentrl.py#L476)。
-- **所有行一步一格同时前进。** 到了某一格，要么已经有 token，要么采样一个。所以左边没有 padding，也没有哪一行要停下来等别的行读完工具
-  输出：[`def rollout`](nanoagentrl.py#L369)。
+- **所有行一步一格同时前进。** 到了某一格，要么已经有 token，要么采样一个。所以左边没有 padding，也没有哪一行要停下来等别的行读完工具输出：[`def rollout`](nanoagentrl.py#L369)。
 - **baseline 按组算。** 只和同一道题的其他尝试比：[`def advantages`](nanoagentrl.py#L448)。
-- **loss 除以整步的 token 数。** 这样为了省显存而切分批次，不会改变梯度：
-  [`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L523)。
+- **loss 除以整步的 token 数。** 这样为了省显存而切分批次，不会改变梯度：[`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L523)。
 
-这些性质都有测试，在 CPU 上用一个随机的两层模型就能跑：采样时和更新时的 log-prob 相等；整批采样和逐个采样得到相同的 token；梯度和最朴素的实现
-一致；中断后接着跑，和一直没停的状态完全相同。
+这些性质都有测试，在 CPU 上用一个随机的两层模型就能跑：采样时和更新时的 log-prob 相等；整批采样和逐个采样得到相同的 token；梯度和最朴素的实现一致；中断后接着跑，和一直没停的状态完全相同。
 
 ## 结果
 
-这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 7 小时。日志在
-[results/](results)。
+这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 7 小时。日志在 [results/](results)。
 
 ### 训练前后
 
@@ -137,13 +125,9 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 每一行用的都是同样的 500 道题，贪心解码。数据库来自四类训练中从没出现过的表结构。最上面的曲线用的是其中前 128 道。
 
-**它学会了什么。** 没训练过的模型会求一列的最大值；数行数、数缺失值的题能对一半左右；凡是要筛选、连表、排序的，几乎全错。训练之后这些都会了。
-它还学会了看报错：500 个 episode 里有 29 个遇到过报错，其中 12 个最后仍然答对；训练前是 22 个里对 0 个
-（[统计](results/behavior.txt)）。
+**它学会了什么。** 没训练过的模型会求一列的最大值；数行数、数缺失值的题能对一半左右；凡是要筛选、连表、排序的，几乎全错。训练之后这些都会了。它还学会了看报错：500 个 episode 里有 29 个遇到过报错，其中 12 个最后仍然答对；训练前是 22 个里对 0 个（[统计](results/behavior.txt)）。
 
-**它没学会什么。** 它从不先看几行数据再写查询，日期是什么格式，全凭表结构去猜。INTEGER 列里存的是 20240317，这类 20 道题全对。TEXT 列里可能是
-2024-03-17，也可能是 17/03/2024，它一律当成前一种：前一种 18 道全对，后一种 15 道全错。查询什么也没查到，它就回答 0。另外，查询不管用的时候，它常常原样再发一遍：
-有 22 个 episode 是这样，只对了 1 个。
+**它没学会什么。** 它从不先看几行数据再写查询，日期是什么格式，全凭表结构去猜。INTEGER 列里存的是 20240317，这类 20 道题全对。TEXT 列里可能是 2024-03-17，也可能是 17/03/2024，它一律当成前一种：前一种 18 道全对，后一种 15 道全错。查询什么也没查到，它就回答 0。另外，查询不管用的时候，它常常原样再发一遍：有 22 个 episode 是这样，只对了 1 个。
 
 **没有发现钻空子。** 所有做对的题，答案都出现在最后一次查询的结果里。我们怎么找漏洞，见[踩过的坑](docs/what-went-wrong.zh-CN.md)。
 
@@ -168,11 +152,9 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 | 显存峰值 | 6.5 GB | `peak_gb` |
 | 权重，以及 64 行 × 704 个 token 的 cache | 1.1 GB + 4.8 GB | [bench.txt](results/bench.txt) |
 
-训练时这台笔记本还在忙别的事，而采样需要 CPU 去启动 GPU 上的 kernel，所以偏慢。机器比较空闲时的一次[试训](results/pilots/3-plateau.csv)，200 步用了
-39 分钟。
+训练时这台笔记本还在忙别的事，而采样需要 CPU 去启动 GPU 上的 kernel，所以偏慢。机器比较空闲时的一次[试训](results/pilots/3-plateau.csv)，200 步用了 39 分钟。
 
-采样能跑得够快，靠两件事（[bench.py](experiments/bench.py)）。一是把每一步解码录成 CUDA graph 再重放：64 行一步 24 ms，不录要 250 ms。二是注意力直接在 cache 上
-原地读取：每步 19 ms，复制 key 的写法要 65 ms，PyTorch 自带的分组注意力选项要 266 ms。
+采样能跑得够快，靠两件事（[bench.py](experiments/bench.py)）。一是把每一步解码录成 CUDA graph 再重放：64 行一步 24 ms，不录要 250 ms。二是注意力直接在 cache 上原地读取：每步 19 ms，复制 key 的写法要 65 ms，PyTorch 自带的分组注意力选项要 266 ms。
 
 ## 硬件
 
@@ -184,8 +166,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 大头是 cache：`rollout_batch` × `max_len` × 112 KB。
 
-在 Windows 上，显存还会计入“内存加页面文件”的总上限，一次训练最多占其中 11 GB。这个额度被别的程序用光时，GPU 明明有空闲，CUDA 也会报 out of memory。
-[我们就碰到过](docs/what-went-wrong.zh-CN.md)。
+在 Windows 上，显存还会计入“内存加页面文件”的总上限，一次训练最多占其中 11 GB。这个额度被别的程序用光时，GPU 明明有空闲，CUDA 也会报 out of memory。[我们就碰到过](docs/what-went-wrong.zh-CN.md)。
 
 ## 和其他项目比
 
