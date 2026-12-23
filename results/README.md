@@ -23,7 +23,11 @@ classes of `experiments/fewshot.py`. In that version the calculator was the defa
 Columns of the csv files: `minutes` counts everything after the model is loaded, also the evaluations. `eval` is the success
 rate on 128 held-out tasks with its 95% interval. `reward`, `solved`, `turns`, `tokens` (sampled) and `length` are means
 over the 64 training episodes of the step. `dead_groups` is the share of questions where all attempts got the same reward.
-`ratio_err` is the mean of |ratio - 1| before the update.
+`ratio_err` is the mean of |ratio - 1| before the update. `peak_gb` is what PyTorch allocated on the GPU.
+
+Two numbers about memory come from other tools, read during `sql-seed0`. `nvidia-smi` showed 6.9 GB more than without the
+run. That includes the CUDA context and unused parts of allocated blocks. `(Get-Process -Id ...).PeakPagedMemorySize64` in
+PowerShell gave 11.2 GB, the share of RAM plus page file that Windows had set aside for the process.
 
 ## Resumed runs
 
