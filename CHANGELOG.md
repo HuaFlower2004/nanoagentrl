@@ -6,6 +6,7 @@ First version.
 
 - `nanoagentrl.py`: multi-turn rollout with one KV cache, group-relative policy gradient, LoRA, evaluation,
   checkpoints that resume exactly.
-- Environments: a SQL agent with held-out schema families, a calculator, a toy task for the CPU.
+- Environments: a SQL agent with held-out schema families, a staff directory for the quick start, a calculator, and
+  a toy task for the CPU.
 - Runs with three seeds, four ablations with two seeds each and the baselines, with logs and transcripts.
-- Walkthrough and interview questions in English and Chinese.
+- Walkthrough, interview questions and a page about failures, in English and Chinese.
