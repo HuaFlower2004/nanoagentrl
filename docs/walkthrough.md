@@ -42,8 +42,8 @@ turn. If there are none, the turn is the answer.
 [`def _run`](../nanoagentrl.py#L135) turns every mistake into text: broken JSON, an unknown tool, an
 exception in your code. The model reads the error and can try again. That is part of what it learns.
 
-[`Calculator`](../nanoagentrl.py#L43) is the small example. The larger one is
-[sql_env.py](../sql_env.py). [your-own-environment.md](your-own-environment.md) builds a third one.
+The smallest example is [staff_env.py](../staff_env.py), which has [its own page](your-own-environment.md). The largest
+is [sql_env.py](../sql_env.py).
 
 The seed decides everything about a task, so any task can be built again, and `split` separates
 training tasks from test tasks. In the SQL environment the two splits use different schema families:

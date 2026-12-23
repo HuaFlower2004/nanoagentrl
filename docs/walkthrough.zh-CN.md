@@ -37,8 +37,8 @@ $b$ 是 baseline，只要不依赖这个 episode 自己做了什么，取多少�
 [`def _run`](../nanoagentrl.py#L135) 把所有错误都变成文字：JSON 写坏了、工具名不存在、你的代码抛了异常。
 模型读到错误信息，可以再试一次。看懂报错并改对，本来就是要学的能力。
 
-最小的例子是 [calculator.py](../calculator.py)，大一点的是 [sql_env.py](../sql_env.py)，
-[your-own-environment.zh-CN.md](your-own-environment.zh-CN.md) 会带你写第三个。
+最小的例子是 [staff_env.py](../staff_env.py)，[另有一页](your-own-environment.zh-CN.md)专门讲它；最大的是
+[sql_env.py](../sql_env.py)。
 
 一道题完全由种子决定，随时可以原样重建；`split` 用来分开训练题和测试题。SQL 环境里两边用的是不同的
 表结构：除了 `id` 和 `name`，测试库的表名和列名在训练里一个都没出现过。
