@@ -68,7 +68,7 @@ evaluate ab-batch-seed1 --load runs/ab-batch-seed1/last.pt
 
 # The quick start, and the example of docs/your-own-environment.md
 evaluate calculator-untrained --env calculator:Calculator
-train calculator --steps 40
+train calculator --env calculator:Calculator --steps 40
 evaluate calculator --load runs/calculator/last.pt
 evaluate staff-untrained --env staff_env:Staff
 train staff --env staff_env:Staff --steps 60

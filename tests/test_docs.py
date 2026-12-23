@@ -7,6 +7,7 @@ label is not a function or a class, it must be a piece of code that occurs in th
 
 import re
 import sys
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -63,6 +64,30 @@ def test_the_example_in_the_docs_is_the_file_that_ran(page):
     text = (ROOT / "docs" / page).read_text(encoding="utf-8")
     code = (ROOT / "staff_env.py").read_text(encoding="utf-8")
     assert re.search(r"```python\n(.*?)```", text, re.S)[1] == code
+
+
+def runs() -> list[tuple[str, str, str]]:
+    """Every run in run_all.sh: train or evaluate, its name, its options."""
+    text = (ROOT / "experiments" / "run_all.sh").read_text(encoding="utf-8")
+    return re.findall(r"^(train|evaluate) ([\w-]+) (.+)$", text.replace("\\\n", " "), re.M)
+
+
+def test_run_all_can_be_run():
+    from nanoagentrl import Config
+
+    for _, name, options in runs():
+        assert re.search(r"--(env|load|resume)\b", options), f"{name} relies on the default --env"
+        assert set(re.findall(r"--(\w+)", options)) <= {f.name for f in fields(Config)}, name
+
+
+def test_every_result_has_a_command():
+    text = (ROOT / "experiments" / "run_all.sh").read_text(encoding="utf-8")
+    scripts = re.search(r"for script in ([\w ]+);", text)[1].split()
+    known = {(kind, name) for kind, name, _ in runs()}
+    for file in (ROOT / "results").glob("*.*"):
+        trained = file.suffix == ".csv" or file.name.startswith("train-")
+        run = ("train" if trained else "evaluate", file.stem.removeprefix("train-"))
+        assert run in known or file.stem in [*scripts, "transcripts", "README"], file.name
 
 
 def fix() -> int:

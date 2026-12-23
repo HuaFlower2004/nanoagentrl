@@ -62,7 +62,7 @@ engine behind it.
 | [287-447](nanoagentrl.py#L287-L447) | Rollout | the KV cache, batched multi-turn episodes with tools |
 | [450-550](nanoagentrl.py#L450-L550) | Update | advantages, log-probs, the loss, the gradient step |
 | [553-583](nanoagentrl.py#L553-L583) | Evaluation | success rate with its interval, transcripts |
-| [586-770](nanoagentrl.py#L586-L770) | Training loop | logging, checkpoints, resuming, the command line |
+| [586-776](nanoagentrl.py#L586-L776) | Training loop | logging, checkpoints, resuming, the command line |
 
 Environments live in their own files: [staff_env.py](staff_env.py) for the quick start, [sql_env.py](sql_env.py), and
 [calculator.py](calculator.py). Your own takes about 30 lines, [here is how](docs/your-own-environment.md).

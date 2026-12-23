@@ -123,6 +123,22 @@ def test_mistakes_give_one_clear_sentence(tmp_path, monkeypatch, argv, message):
     assert "\n" not in str(error.value).strip()
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        torch.cuda.OutOfMemoryError("CUDA out of memory. Tried to allocate 86.00 MiB."),
+        RuntimeError("CUDA error: out of memory\nSearch for `cudaErrorMemoryAllocation' in ..."),
+    ],
+)
+def test_out_of_memory_says_how_to_go_on(monkeypatch, error):
+    def full(cfg):
+        raise error
+
+    monkeypatch.setattr(nano, "train", full)
+    with pytest.raises(SystemExit, match=r"out of GPU memory.*--rollout_batch.*--resume"):
+        run(monkeypatch, "--smoke")
+
+
 def test_wilson_interval():
     low, high = nano.wilson(50, 100)
     assert (round(low, 4), round(high, 4)) == (0.4038, 0.5962)

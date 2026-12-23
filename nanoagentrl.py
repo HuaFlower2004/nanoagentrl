@@ -631,11 +631,12 @@ def restore(path: str, params, opt=None) -> dict:
 
 
 def setup(cfg: Config):
-    device = "cuda" if torch.cuda.is_available() and cfg.model != "tiny" else "cpu"
+    where = device = "cuda" if torch.cuda.is_available() and cfg.model != "tiny" else "cpu"
     if device == "cuda":
         # Windows moves an overfull GPU to system RAM and runs 10x slower instead of failing.
         free, total = torch.cuda.mem_get_info()
         torch.cuda.set_per_process_memory_fraction(0.97 * free / total)
+        where += f" with {free / 2**30:.1f} GB free"
     elif cfg.model != "tiny":
         print("no CUDA GPU found, this will be very slow (on Windows, pip installs a CPU torch)")
     model, tok = load_model(cfg, device)
@@ -644,7 +645,7 @@ def setup(cfg: Config):
     if device == "cuda":
         model.gradient_checkpointing_enable({"use_reentrant": False})
     n = sum(p.numel() for p in params)
-    print(f"{cfg.model} on {device}, {n / 1e6:.2f}M trainable parameters, environment {cfg.env}")
+    print(f"{cfg.model} on {where}, {n / 1e6:.2f}M trainable parameters, environment {cfg.env}")
     return model, tok, params
 
 
@@ -758,8 +759,13 @@ def main() -> None:
             print(f"wrote a merged checkpoint to {cfg.export}")
     except KeyboardInterrupt:
         sys.exit("stopped. Continue from the last checkpoint with --resume and the same --out")
-    except torch.cuda.OutOfMemoryError:
-        sys.exit("out of GPU memory: lower --rollout_batch or --max_len, or --micro_tokens")
+    except RuntimeError as e:
+        if "out of memory" not in str(e):
+            raise
+        sys.exit(
+            "out of GPU memory: close other programs, or lower --rollout_batch and --micro_tokens. "
+            "--resume continues from the last checkpoint"
+        )
     except (UserError, OSError, ImportError) as e:
         sys.exit(f"error: {str(e).strip().splitlines()[0]}")
 
