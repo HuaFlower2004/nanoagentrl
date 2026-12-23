@@ -32,12 +32,9 @@ ABLATIONS = {
         "参照：8 道题 × 8 次尝试，rank 8",
     ),
     "ab-tools": ("tool output counted in the loss", "工具输出也算进 loss"),
-    "ab-batch": ("baseline is the mean of the whole batch", "baseline 用整批的平均"),
     "ab-none": ("no baseline", "不用 baseline"),
     "ab-16x4": ("16 questions x 4 attempts", "16 道题 × 4 次尝试"),
-    "ab-4x16": ("4 questions x 16 attempts", "4 道题 × 16 次尝试"),
     "ab-rank2": ("LoRA rank 2", "LoRA rank 2"),
-    "ab-rank32": ("LoRA rank 32", "LoRA rank 32"),
 }
 
 

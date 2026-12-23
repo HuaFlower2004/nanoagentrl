@@ -42,29 +42,23 @@ evaluate ab-reference-seed2 --load runs/sql-seed2/last.pt
 train sql-seed2 --resume --steps 200
 evaluate sql-seed2 --load runs/sql-seed2/last.pt
 
-# Ablations: 60 steps, one change each
+# Ablations: 60 steps, one change each, two seeds
 train ab-tools-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --train_on_tools
 evaluate ab-tools-seed0 --load runs/ab-tools-seed0/last.pt
 train ab-none-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --baseline none
 evaluate ab-none-seed0 --load runs/ab-none-seed0/last.pt
-train ab-batch-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --baseline batch
-evaluate ab-batch-seed0 --load runs/ab-batch-seed0/last.pt
 train ab-16x4-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --groups 16 --group_size 4
 evaluate ab-16x4-seed0 --load runs/ab-16x4-seed0/last.pt
-train ab-4x16-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --groups 4 --group_size 16
-evaluate ab-4x16-seed0 --load runs/ab-4x16-seed0/last.pt
 train ab-rank2-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --rank 2 --alpha 4
 evaluate ab-rank2-seed0 --load runs/ab-rank2-seed0/last.pt
-train ab-rank32-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --rank 32 --alpha 64
-evaluate ab-rank32-seed0 --load runs/ab-rank32-seed0/last.pt
-
-# Seed 1 of the ablations that change the gradient
 train ab-tools-seed1 --env sql_env:SQL --seed 1 --steps 60 --eval_every 60 --train_on_tools
 evaluate ab-tools-seed1 --load runs/ab-tools-seed1/last.pt
 train ab-none-seed1 --env sql_env:SQL --seed 1 --steps 60 --eval_every 60 --baseline none
 evaluate ab-none-seed1 --load runs/ab-none-seed1/last.pt
-train ab-batch-seed1 --env sql_env:SQL --seed 1 --steps 60 --eval_every 60 --baseline batch
-evaluate ab-batch-seed1 --load runs/ab-batch-seed1/last.pt
+train ab-16x4-seed1 --env sql_env:SQL --seed 1 --steps 60 --eval_every 60 --groups 16 --group_size 4
+evaluate ab-16x4-seed1 --load runs/ab-16x4-seed1/last.pt
+train ab-rank2-seed1 --env sql_env:SQL --seed 1 --steps 60 --eval_every 60 --rank 2 --alpha 4
+evaluate ab-rank2-seed1 --load runs/ab-rank2-seed1/last.pt
 
 # The quick start, and the example of docs/your-own-environment.md
 evaluate calculator-untrained --env calculator:Calculator
