@@ -1,5 +1,7 @@
 """The rollout: token bookkeeping, log-probs, and independence of the rows in a batch."""
 
+import math
+
 import pytest
 import torch
 from conftest import Chatty
@@ -32,11 +34,16 @@ def test_the_scenario_is_hard_enough(episodes, tiny):
 def test_rollout_logprobs_equal_training_logprobs(episodes, tiny, cfg):
     """Same weights, two code paths: token by token with a cache, and whole sequences without one."""
     model, _, _ = tiny
-    everything = [[int(p > 0 and lp != 0) for p, lp in enumerate(e.logp)] for e in episodes]
-    logp, _ = nano.token_logps(model, episodes, everything, cfg)
-    recorded = torch.tensor([lp for e in episodes for lp in e.logp if lp != 0])
-    assert len(recorded) > 1000
+    logp, _ = nano.token_logps(model, episodes, [e.mask for e in episodes], cfg)
+    recorded = torch.tensor([lp for e in episodes for lp, m in zip(e.logp, e.mask, strict=True) if m])
+    assert len(recorded) > 500
     assert (logp - recorded).abs().max() < 2e-5
+
+
+def test_only_sampled_tokens_have_a_logprob(episodes):
+    for e in episodes:
+        assert len(e.ids) == len(e.mask) == len(e.logp)
+        assert [math.isnan(lp) for lp in e.logp] == [m == 0 for m in e.mask]
 
 
 @pytest.mark.parametrize("temperature", [0.7, 1.3])
@@ -52,16 +59,24 @@ def test_logprobs_belong_to_the_distribution_we_sampled_from(tiny, cfg, temperat
 def test_a_batch_plays_each_episode_as_if_it_were_alone(episodes, tiny, cfg, monkeypatch):
     """Replay every episode in a batch of one with the same sampled tokens: same ids, same log-probs."""
     model, tok, _ = tiny
+    live = []
+
+    class Watched(nano.Episode):
+        def __init__(self, *args):
+            super().__init__(*args)
+            live.append(self)
+
+    monkeypatch.setattr(nano, "Episode", Watched)
     for seed, batched in enumerate(episodes[:8]):
         start = len(nano.prompt_tokens(tok, Chatty(seed), False))
-        script = iter(batched.ids[start:])
-        monkeypatch.setattr(nano, "sample", lambda logp, greedy, s=script: torch.tensor([next(s)]))
+        replay = lambda logp, greedy, ids=batched.ids: torch.tensor([ids[len(live[-1].ids)]])
+        monkeypatch.setattr(nano, "sample", replay)
         (alone,) = nano.rollout(model, tok, [Chatty(seed)], cfg)
         assert alone.ids == batched.ids
         assert alone.mask == batched.mask
         assert (alone.reward, alone.turns, alone.done) == (batched.reward, batched.turns, batched.done)
         a, b = torch.tensor(alone.logp[start:]), torch.tensor(batched.logp[start:])
-        assert (a - b).abs().max() < 2e-5
+        assert (a - b).nan_to_num().abs().max() < 2e-5
 
 
 def test_every_token_is_accounted_for(episodes, tiny, cfg):

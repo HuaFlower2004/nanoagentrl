@@ -46,14 +46,16 @@ def test_merged_equals_unmerged(tiny):
 def test_engine_equals_a_plain_forward_pass(tiny, prefix):
     """Around the window size of 64 too, where a new window starts."""
     model, _, _ = tiny
-    ids = torch.randint(3, model.config.vocab_size, (3, 80))
+    ids = torch.randint(3, model.config.vocab_size, (3, 96))
     ids[:, :prefix] = ids[0, :prefix]
-    engine = nano.Engine(model, 3, 80)
+    engine = nano.Engine(model, 3, 96)
     with torch.no_grad():
         expected = model(ids).logits
-        assert (engine.prefill(ids[0, :prefix].tolist()) - expected[:, prefix - 1]).abs().max() < 1e-4
-        for t in range(prefix, 80):
-            assert (engine.step(ids[:, t], t) - expected[:, t]).abs().max() < 1e-4
+        assert (engine.feed(ids[:1, :prefix], 0) - expected[:, prefix - 1]).abs().max() < 1e-4
+        t = prefix
+        for n in (1, 1, 2, 9, 1, 3):  # single tokens and chunks
+            assert (engine.feed(ids[:, t : t + n], t) - expected[:, t + n - 1]).abs().max() < 1e-4
+            t += n
 
 
 def test_engine_keeps_the_right_rows(tiny):
@@ -63,12 +65,12 @@ def test_engine_keeps_the_right_rows(tiny):
     engine = nano.Engine(model, 4, 12)
     keep = torch.tensor([1, 3])
     with torch.no_grad():
-        engine.prefill(ids[0, :4].tolist())
+        engine.feed(ids[:1, :4], 0)
         for t in range(4, 8):
-            engine.step(ids[:, t], t)
+            engine.feed(ids[:, t : t + 1], t)
         engine.keep(keep)
         for t in range(8, 12):
-            logits = engine.step(ids[keep, t], t)
+            logits = engine.feed(ids[keep, t : t + 1], t)
         assert (logits - model(ids[keep]).logits[:, -1]).abs().max() < 1e-4
 
 

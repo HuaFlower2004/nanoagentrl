@@ -253,21 +253,22 @@ def observation_tokens(tok, observations: list[str], thinking: bool) -> list[int
 
 
 def attention(module, q, k, v, mask, scaling, **_):
-    """Grouped-query attention for the only two cases we have.
+    """Grouped-query attention, once for training and once for decoding with a cache.
 
-    Many tokens into an empty cache (or no cache): plain causal attention.
-    One token per row: it sees every slot that is already written; `mask` hides the others. Query heads
-    that share a key/value head are treated as extra query positions, so the cache is read in place.
-    PyTorch's own grouped-query path is 7x slower where flash attention is not compiled in (Windows).
+    In training there is no mask: causal attention over right-padded sequences needs none.
+    When decoding, query heads that share a key/value head are treated as extra query positions, so the
+    cache is read in place instead of being copied for every head. (PyTorch's own grouped-query path is
+    7x slower where flash attention is not compiled in, as on Windows.)
     """
     B, H, T, D = q.shape
-    if T > 1:
-        k, v = (x.repeat_interleave(H // x.shape[1], dim=1) for x in (k, v))
+    share = H // k.shape[1]
+    if mask is None:
+        k, v = k.repeat_interleave(share, dim=1), v.repeat_interleave(share, dim=1)
         out = F.scaled_dot_product_attention(q, k, v, is_causal=True)
     else:
-        q = q.reshape(B, k.shape[1], -1, D)
-        weights = torch.softmax((q @ k.transpose(2, 3)).float() * scaling + mask, dim=-1)
-        out = (weights.to(v.dtype) @ v).reshape(B, H, 1, D)
+        q = q.reshape(B, H // share, share * T, D)
+        scores = (q @ k.transpose(2, 3)).float() * scaling + mask.repeat(1, 1, share, 1)
+        out = (torch.softmax(scores, dim=-1).to(v.dtype) @ v).reshape(B, H, T, D)
     return out.transpose(1, 2), None
 
 
@@ -304,31 +305,28 @@ class Engine:
         return 0  # transformers asks, but we always pass explicit positions
 
     def forward(self, tokens, pos, window: int):
+        """Feed `tokens` into slots `pos` of every row. Returns the logits after the last one."""
         self.pos, self.window = pos, window
-        mask = torch.zeros(window, device=pos.device).masked_fill(self.slots[:window] > pos[-1], -math.inf)
+        mask = torch.zeros(len(pos), window, device=pos.device)
+        mask.masked_fill_(self.slots[:window] > pos[:, None], -math.inf)
         h = self.model.model(
             tokens,
-            attention_mask=mask[None, None, None],
+            attention_mask=mask[None, None],
             position_ids=pos[None],
             past_key_values=self,
             use_cache=True,
         )
         return self.model.lm_head(h.last_hidden_state[:, -1]).float()
 
-    def prefill(self, prefix: list[int]):
-        """Compute a prefix shared by all rows once. Returns the logits of the token after it."""
-        n = len(prefix)
-        tokens = torch.tensor([prefix], device=self.model.device)
-        return self.forward(tokens, self.slots[:n], n).expand(len(self.cache[0][0]), -1)
-
-    def step(self, tokens, t: int):
-        """Feed token t of every row, return the logits of token t + 1."""
-        window = min(-(-(t + 1) // 64) * 64, self.max_len)
-        if self.model.device.type != "cuda":
-            return self.forward(tokens[:, None], self.slots[t : t + 1], window)
+    def feed(self, tokens, t: int):
+        """Feed the next tokens of every row, the first one into slot t."""
+        n = tokens.shape[1]
+        window = min(-(-(t + n) // 64) * 64, self.max_len)
+        if n > 1 or self.model.device.type != "cuda":
+            return self.forward(tokens, self.slots[t : t + n], window)
         if not self.graphs:
-            self.tokens, self.t = tokens[:, None].clone(), self.slots[t : t + 1].clone()
-        self.tokens.copy_(tokens[:, None])
+            self.tokens, self.t = tokens.clone(), self.slots[t : t + 1].clone()
+        self.tokens.copy_(tokens)
         self.t.fill_(t)
         if window not in self.graphs:
             pool = next(iter(self.graphs.values()))[0].pool() if self.graphs else None
@@ -461,7 +459,7 @@ class Episode:
     queue: deque  # tokens we know but have not fed yet: the prompt, later tool output
     ids: list[int] = field(default_factory=list)  # every token, in the order the model saw it
     mask: list[int] = field(default_factory=list)  # 1 if the model sampled it, 0 if we wrote it
-    logp: list[float] = field(default_factory=list)  # its log-prob at the time (0 in the prompt)
+    logp: list[float] = field(default_factory=list)  # its log-prob at the time, nan if we wrote it
     turn: list[int] = field(default_factory=list)  # sampled tokens of the turn in progress
     turns: int = 0
     reward: float = 0.0
@@ -478,68 +476,75 @@ def sample(logp, greedy: bool):
 def rollout(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> list[Episode]:
     """Play one episode per env.
 
-    After the shared prefix, every step feeds exactly one token to every row: the next one in the row's
-    queue if there is any (the question, tool output), otherwise the one just sampled. Rows call
-    tools, read results and stop at different times without waiting for each other. Since they all stay
-    the same length there is no padding, and position ids are the same for the whole batch.
+    Every step gives exactly one token to every row: the next one in the row's queue if there is any
+    (the question, tool output), otherwise a sampled one. Rows call tools, read results and stop at
+    different times without waiting for each other. Since they all stay the same length there is no
+    padding, and position ids are the same for the whole batch.
     """
     prompts = [prompt_tokens(tok, e, cfg.thinking) for e in envs]
-    prefix = os.path.commonprefix(prompts)  # system prompt and tool schemas
-    start = len(prefix)
-    if start >= cfg.max_len:
-        raise ValueError(f"the prompt has {start} tokens and does not fit into max_len={cfg.max_len}")
+    prefix = os.path.commonprefix(prompts)  # system prompt and tool schemas, computed once for all
+    t = len(prefix)
+    if t >= cfg.max_len:
+        raise ValueError(f"the prompt has {t} tokens and does not fit into max_len={cfg.max_len}")
     episodes = [
-        Episode(e, deque(p[start:]), prefix[:], [0] * start, [0.0] * start)
+        Episode(e, deque(p[t:]), prefix[:], [0] * t, [math.nan] * t)
         for e, p in zip(envs, prompts, strict=True)
     ]
     rows, engine = episodes, Engine(model, len(envs), cfg.max_len)
-    logits = engine.prefill(prefix)
+    logits = engine.feed(torch.tensor([prefix], device=model.device), 0).expand(len(rows), -1)
 
-    for t in range(start, cfg.max_len):
+    while True:
         logp = torch.log_softmax(logits / cfg.temperature, dim=-1)
         token = sample(logp, greedy)
-        known = torch.tensor([e.queue[0] if e.queue else -1 for e in rows], device=token.device)
-        token = torch.where(known >= 0, known, token)
         token_logp = logp.gather(1, token[:, None])[:, 0]
-        for e, i, lp in zip(rows, token.tolist(), token_logp.tolist(), strict=True):
-            if not e.done:
-                feed(e, i, lp, tok, cfg)
-
+        next_tokens = [
+            [0] if e.done else [append(e, i, lp, tok, cfg)]
+            for e, i, lp in zip(rows, token.tolist(), token_logp.tolist(), strict=True)
+        ]
         active = [n for n, e in enumerate(rows) if not e.done]
         if not active or t + 1 == cfg.max_len:
-            break
+            return episodes
+        # While all rows are reading (often the output of the same first tool call), read in one pass.
+        known = min(min(len(rows[n].queue) for n in active), cfg.max_len - t - 2)
+        if known >= 8:
+            for e, tokens in zip(rows, next_tokens, strict=True):
+                tokens += [0 if e.done else append(e, 0, 0.0, tok, cfg) for _ in range(known)]
         if len(active) <= len(rows) // 2:  # half of the batch is finished: stop computing it
-            index = torch.tensor(active, device=token.device)
-            rows, token = [rows[n] for n in active], token[index]
-            engine.keep(index)
-        logits = engine.step(token, t)
-    return episodes
+            rows, next_tokens = [rows[n] for n in active], [next_tokens[n] for n in active]
+            engine.keep(torch.tensor(active, device=model.device))
+        logits = engine.feed(torch.tensor(next_tokens, device=model.device), t)
+        t += len(next_tokens[0])
+
+
+def append(e: Episode, sampled: int, logp: float, tok, cfg: Config) -> int:
+    """Add the next token to an episode: a queued one if there is any, else the sampled one.
+
+    If the sampled token ends the turn, the environment answers and its text goes into the queue.
+    """
+    if e.queue:
+        e.ids.append(e.queue.popleft())
+        e.mask.append(0)
+        e.logp.append(math.nan)  # we wrote this token; its log-prob must never enter the loss
+        return e.ids[-1]
+    e.ids.append(sampled)
+    e.mask.append(1)
+    e.logp.append(logp)
+    e.turn.append(sampled)
+    if sampled == tok.eos_token_id:
+        observations, e.reward = e.env.step(tok.decode(e.turn[:-1]))
+        e.turn, e.turns = [], e.turns + 1
+        e.done = not observations or e.turns == cfg.max_turns
+        if not e.done:
+            e.queue.extend(observation_tokens(tok, observations, cfg.thinking))
+    elif len(e.turn) == cfg.max_turn_tokens:
+        e.done = True
+    return sampled
 
 
 def play(model, tok, envs: list[Env], cfg: Config, greedy: bool = False) -> list[Episode]:
     """Rollout in batches that fit into memory."""
     chunks = [envs[i : i + cfg.batch] for i in range(0, len(envs), cfg.batch)]
     return [e for c in chunks for e in rollout(model, tok, c, cfg, greedy)]
-
-
-def feed(e: Episode, token: int, logp: float, tok, cfg: Config) -> None:
-    """Append one token to an episode. If it ends a turn, let the environment answer."""
-    sampled = not e.queue
-    e.ids.append(token)
-    e.mask.append(int(sampled))
-    e.logp.append(logp)
-    if not sampled:
-        e.queue.popleft()
-        return
-    e.turn.append(token)
-    if token != tok.eos_token_id:
-        e.done = len(e.turn) == cfg.max_turn_tokens
-        return
-    observations, e.reward = e.env.step(tok.decode(e.turn[:-1]))
-    e.turn, e.turns = [], e.turns + 1
-    e.done = not observations or e.turns == cfg.max_turns
-    if not e.done:
-        e.queue.extend(observation_tokens(tok, observations, cfg.thinking))
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -613,6 +618,8 @@ def update(model, opt, episodes: list[Episode], cfg: Config) -> dict[str, float]
                 [x for e, m in zip(batch, masks) for x, keep in zip(f(e), m) if keep], device=device
             )
             old_logp = pick(lambda e: e.logp)
+            if cfg.train_on_tools:  # tool tokens were not sampled; give them the ratio 1
+                old_logp = torch.where(old_logp.isnan(), logp.detach(), old_logp)
             adv = pick(lambda e: [e.advantage] * len(e.ids))
             ratio = (logp - old_logp).exp()
             gain = torch.min(ratio * adv, ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * adv)
