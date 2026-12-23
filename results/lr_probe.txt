@@ -1,0 +1,10 @@
+$ python experiments/lr_probe.py
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+$ python experiments/lr_probe.py
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+lr 3e-05  KL after 1, 2, 3 steps: 0.0005, 0.0008, 0.0015  largest change of a log-prob 1.2  gradient norm 0.05
+lr 1e-04  KL after 1, 2, 3 steps: 0.0032, 0.0075, 0.0137  largest change of a log-prob 4.2  gradient norm 0.03
+lr 3e-04  KL after 1, 2, 3 steps: 0.1078, 0.1121, 0.1126  largest change of a log-prob 15.8  gradient norm 0.02
+lr 1e-03  KL after 1, 2, 3 steps: 0.5492, 0.8309, 0.5792  largest change of a log-prob 22.5  gradient norm 0.04

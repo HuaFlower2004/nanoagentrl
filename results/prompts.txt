@@ -1,0 +1,18 @@
+$ python experiments/prompts.py
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+
+prompt 1: Answer the question about a SQLite database that you have ne...
+held-out tasks solved: 49/200 = 24.5%, 95% interval 19.1% to 30.9%
+  average 4/21  busiest 0/13  count 2/23  largest 1/28  maximum 17/17  missing 10/23  month 0/16  never 0/14  rows 13/20  total 2/25
+  answered without any tool call: 0/200
+
+prompt 2: Answer the question about a SQLite database. Use the schema ...
+held-out tasks solved: 0/200 = 0.0%, 95% interval 0.0% to 1.9%
+  average 0/21  busiest 0/13  count 0/23  largest 0/28  maximum 0/17  missing 0/23  month 0/16  never 0/14  rows 0/20  total 0/25
+  answered without any tool call: 164/200
+
+prompt 3: You answer questions about a SQLite database with two tools....
+held-out tasks solved: 6/200 = 3.0%, 95% interval 1.4% to 6.4%
+  average 0/21  busiest 0/13  count 1/23  largest 0/28  maximum 4/17  missing 1/23  month 0/16  never 0/14  rows 0/20  total 0/25
+  answered without any tool call: 53/200
