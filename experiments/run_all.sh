@@ -81,4 +81,9 @@ train small-gpu --env sql_env:SQL --rollout_batch 32 --steps 4 --eval_n 32
 for script in retokenize bench lr_probe prompts; do
   python experiments/$script.py | tee results/$script.txt
 done
+[[ $(uname) == MINGW* ]] && python experiments/commit.py | tee results/commit.txt
+
+# What the README shows
+python experiments/transcripts.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
 python experiments/plot.py
+python experiments/tables.py

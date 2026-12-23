@@ -83,11 +83,12 @@ def test_run_all_can_be_run():
 def test_every_result_has_a_command():
     text = (ROOT / "experiments" / "run_all.sh").read_text(encoding="utf-8")
     scripts = re.search(r"for script in ([\w ]+);", text)[1].split()
+    scripts += re.findall(r"experiments/(\w+)\.py", text)
     known = {(kind, name) for kind, name, _ in runs()}
     for file in (ROOT / "results").glob("*.*"):
         trained = file.suffix == ".csv" or file.name.startswith("train-")
         run = ("train" if trained else "evaluate", file.stem.removeprefix("train-"))
-        assert run in known or file.stem in [*scripts, "transcripts", "README"], file.name
+        assert run in known or file.stem in [*scripts, "README"], file.name
 
 
 def fix() -> int:

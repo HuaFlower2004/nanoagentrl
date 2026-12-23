@@ -1,0 +1,3 @@
+CUDA started                      RAM 0.61 GB   commit 1.84 GB
+with 2 GB on the GPU              RAM 0.61 GB   commit 3.84 GB
+after freeing them                RAM 0.61 GB   commit 1.98 GB

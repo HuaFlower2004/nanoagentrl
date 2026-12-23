@@ -136,7 +136,21 @@ But the reward on the training tasks, where the policy samples, was still rising
 to 79. So we resumed the run. Twenty steps after the plateau it solved 13 of 14 "how many have none" and 6 of 12 "which has the most", and the total was
 at 78%. A greedy evaluation cannot show that a skill is about to appear. The sampled training reward can.
 
-## 9. Bugs that the tests caught
+## 9. Out of memory on a GPU with free memory
+
+**Symptom.** The first headline run stopped twice, in steps 80 and 102, with a CUDA out-of-memory error. A pilot with the same
+settings had run for 200 steps, the peak was the same 6.4 GB as in every step before, and nvidia-smi showed more than 500 MB of
+free GPU memory.
+
+**Diagnosis.** It was not the GPU. Another program on the same laptop had used up the commit limit of Windows, which is RAM plus page
+file: at the second stop 0.0 of 48.6 GB were left. And on Windows, GPU memory counts towards this limit. Putting 2 GB on the GPU
+costs 2 GB of commit and no RAM ([commit.py](../experiments/commit.py), [output](../results/commit.txt)). Our training used 0.2 GB of RAM
+at that moment, but 11 GB of commit. (Nobody looked at the first stop in time. The other program was already running then.)
+
+**Fix.** We waited for the other program and continued with `--resume`. The second stop had printed a stack trace, because
+recording a CUDA graph raises another kind of error than an allocation. Now both end with the same sentence, which says how to go on.
+
+## 10. Bugs that the tests caught
 
 - The smoke test model did not learn. A random model with the usual initialization has a nearly flat output layer, and LoRA in front of a
   frozen flat output layer cannot sharpen it. Its weights are now ten times larger.

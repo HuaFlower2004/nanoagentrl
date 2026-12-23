@@ -14,7 +14,7 @@ with 8 GB (80 W).
 | `calculator*` | 40 steps on [calculator.py](../calculator.py) |
 | `small-gpu.csv` | 4 steps with 32 rows at once instead of 64, to measure the memory |
 | `train-*.txt` | what the training runs printed, with the score for every kind of question |
-| `bench.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
+| `bench.txt`, `commit.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
 | [`transcripts.md`](transcripts.md) | whole episodes before and after training, one task for every kind of question |
 
 Columns of the csv files: `minutes` counts everything after the model is loaded, also the evaluations. `eval` is the success
