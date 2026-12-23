@@ -122,6 +122,10 @@ Then every advantage is 0 and nothing is learned, however long you train. RL nee
 this problem: with a single `sql` tool the untrained model solved 9 of 500 tasks. With a second tool that shows the
 schema it solved 131, and training worked at once ([what-went-wrong.md](what-went-wrong.md)).
 
+A run can also lose what it had. The untrained model solves "Which book has the highest number of pages?" in 20 of 512 sampled
+attempts. One of our seeds settled on a wrong answer and solves it in 0 of 512 after training
+([output](../results/exploration.txt)).
+
 Code: the two tools of [`class SQL`](../sql_env.py#L291).
 
 ### 15. How do you know that the model learned the task and did not find a trick?
