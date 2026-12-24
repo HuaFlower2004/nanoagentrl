@@ -8,7 +8,7 @@
 
 只有模型自己采样的 token。一个 episode 的概率是各个 token 概率的连乘，prompt 和工具输出那几项与参数无关，取对数求梯度时就没了。所以遮掉它们是策略梯度公式的要求，不是经验技巧。
 
-代码：[`e.mask.append(1)`](../nanoagentrl.py#L422)，[`def loss_mask`](../nanoagentrl.py#L476)。实测：{{AB_TOOLS_TEXT_ZH}}
+代码：[`e.mask.append(1)`](../nanoagentrl.py#L422)，[`def loss_mask`](../nanoagentrl.py#L476)。实测：把工具输出也算进 loss，两次 60 步的训练从 73.4% 和 54.2% 变成 49.4% 和 1.0%。模型学会了自己写工具输出：编一个查询结果，再照着回答（[例子](../results/invented-tool-output.txt)）。
 
 ### 2. 为什么写完的一轮不能重新 tokenize？
 
@@ -32,11 +32,11 @@
 
 奖励减去同一道题所有尝试的平均奖励。组平均代替了 PPO 的 value 网络，用来估计这道题有多难。没有 baseline 的话，只要做对就全部加强，哪怕题目很简单；做错的又完全没有信号。
 
-代码：[`def advantages`](../nanoagentrl.py#L448)。实测：{{AB_BASELINE_TEXT_ZH}}
+代码：[`def advantages`](../nanoagentrl.py#L448)。实测：我们的实验看不出差别。60 步之后，不用 baseline 的两个种子是 65.6% 和 59.8%，用的是 73.4% 和 54.2%，还不如种子之间的差距大。理论上它减小的是噪声，并不改变最优解。
 
 ### 6. 一组尝试的奖励全都一样，会怎样？
 
-advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但分母仍然算上它们的 token：有用的题少了，这一步的梯度就该小一些。{{DEAD_TEXT_ZH}}
+advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但分母仍然算上它们的 token：有用的题少了，这一步的梯度就该小一些。在我们的训练里这才是常态：前 20 步占 61% 到 68%，最后 20 步占 93% 到 96%。
 
 代码：[`live = [`](../nanoagentrl.py#L499)，日志里的 [`"dead_groups": dead`](../nanoagentrl.py#L545)。
 
@@ -50,7 +50,7 @@ advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但�
 
 一批数据的第一步更新，比值就是 1，梯度等于最朴素的策略梯度。同一批数据用第二遍、第三遍时 clip 才起作用：概率已经变了 20% 以上的 token 不再继续推。这个比值也是最好的自检：如果第一步就不是 1，说明采样和更新在 token、位置、mask 或温度上有一处对不上。
 
-代码：[`ratio = (logp - old_logp).exp()`](../nanoagentrl.py#L519)，日志里的 [`sums["ratio_err"]`](../nanoagentrl.py#L537)。实测：{{RATIO_TEXT_ZH}}
+代码：[`ratio = (logp - old_logp).exp()`](../nanoagentrl.py#L519)，日志里的 [`sums["ratio_err"]`](../nanoagentrl.py#L537)。实测：三次训练里 |ratio - 1| 的平均值在 0.005 到 0.009 之间，来自 bf16 的舍入。
 
 ### 9. 原版 GRPO 的 KL 惩罚需要吗？
 
@@ -92,10 +92,10 @@ $B$ 初始化为 0，训练才是从原模型出发。$A$、$B$ 用 float32，�
 
 ### 15. 怎么确认它是真的学会了，而不是钻了空子？
 
-做了四件事。测试库来自另一批表结构，表名列名都换过。标准答案由 Python 算出，不是跑参考 SQL 得来的，有测试对比两者。固定答案和几种简单的捷径都在测试里拿去试过，这样抓到过一个漏洞。最后，读完整的对话。{{HACK_TEXT_ZH}}
+做了四件事。测试库来自另一批表结构，表名列名都换过。标准答案由 Python 算出，不是跑参考 SQL 得来的，有测试对比两者。固定答案和几种简单的捷径都在测试里拿去试过，这样抓到过一个漏洞。最后，读完整的对话。三个训练好的模型一共做对 1132 道测试题，答案全都出现在最后一次查询的结果里（[统计](../results/behavior.txt)）。
 
 代码：[`def score`](../sql_env.py#L467)，[test_sql_env.py](../tests/test_sql_env.py)。
 
 ### 最后，可以反问的一题
 
-“这个差距比噪声大吗？”128 道题的成功率，95% 区间大约是上下 8 个百分点（[`def wilson`](../nanoagentrl.py#L551)），换个种子又是另一条曲线。{{SEED_TEXT_ZH}}
+“这个差距比噪声大吗？”128 道题的成功率，95% 区间大约是上下 8 个百分点（[`def wilson`](../nanoagentrl.py#L551)），换个种子又是另一条曲线。我们的三个种子，代码和设置完全一样，最后是 82.6%、62.8% 和 81.0%。

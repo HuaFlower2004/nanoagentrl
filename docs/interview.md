@@ -12,7 +12,9 @@ The factors of the prompt and of the tool output do not depend on the parameters
 the gradient of the log. Masking them is what the policy gradient says.
 
 Code: [`e.mask.append(1)`](../nanoagentrl.py#L422), [`def loss_mask`](../nanoagentrl.py#L476).
-Measured: {{AB_TOOLS_TEXT}}
+Measured: with tool output in the loss, two runs of 60 steps ended at 49.4% and 1.0% instead of 73.4% and 54.2%. The
+model learns to write the tool output itself: it invents a query result and answers from it
+([example](../results/invented-tool-output.txt)).
 
 ### 2. Why must a finished turn never be tokenized again?
 
@@ -49,12 +51,15 @@ The reward minus the mean reward of all attempts at the same question. The group
 network of PPO: it estimates how hard the question is. Without a baseline every solved episode pushes its
 tokens up, also when the question was easy, and failed attempts give no signal.
 
-Code: [`def advantages`](../nanoagentrl.py#L448). Measured: {{AB_BASELINE_TEXT}}
+Code: [`def advantages`](../nanoagentrl.py#L448). Measured: our runs do not show the
+difference. Without a baseline two seeds reached 65.6% and 59.8% after 60 steps, with it 73.4% and 54.2%. That is less than
+the distance between two seeds. The theory says less noise, not another optimum.
 
 ### 6. What happens to a group in which all attempts get the same reward?
 
 All its advantages are 0, so it has no gradient. We skip its backward pass but count its tokens in the
-denominator: fewer informative questions should give a smaller step. {{DEAD_TEXT}}
+denominator: fewer informative questions should give a smaller step. In our runs this is the normal
+case: 61% to 68% of the groups in the first 20 steps, 93% to 96% in the last 20.
 
 Code: [`live = [`](../nanoagentrl.py#L499), logged as [`"dead_groups": dead`](../nanoagentrl.py#L545).
 
@@ -75,7 +80,8 @@ than 20%. The ratio is also the best test of the plumbing. If it is not 1 in the
 and the update disagree about tokens, positions, masks or temperature.
 
 Code: [`ratio = (logp - old_logp).exp()`](../nanoagentrl.py#L519), logged as
-[`sums["ratio_err"]`](../nanoagentrl.py#L537). Measured: {{RATIO_TEXT}}
+[`sums["ratio_err"]`](../nanoagentrl.py#L537). Measured: the mean of |ratio - 1| is 0.005 to 0.009
+in the three runs. That is the rounding of bf16.
 
 ### 9. Do you need the KL penalty of the original GRPO?
 
@@ -133,11 +139,13 @@ Code: the two tools of [`class SQL`](../sql_env.py#L291).
 Four checks. The test databases come from other schema families, with other table and column names. The
 answer key comes from Python, not from the reference query, and a test compares the two. Constant answers and
 simple shortcuts are tried against the tasks in the tests; this is how we found a leak. And we read the
-transcripts. {{HACK_TEXT}}
+transcripts. In all 1132 test tasks that our three trained models solved, the
+answer was in the output of the last query ([counts](../results/behavior.txt)).
 
 Code: [`def score`](../sql_env.py#L467), [test_sql_env.py](../tests/test_sql_env.py).
 
 ### And the question to ask back
 
 "Is that difference larger than the noise?" With 128 tasks a success rate has a 95% interval of about 8 points
-up and down ([`def wilson`](../nanoagentrl.py#L551)), and another seed gives another curve. {{SEED_TEXT}}
+up and down ([`def wilson`](../nanoagentrl.py#L551)), and another seed gives another curve. Our three seeds
+ended at 82.6%, 62.8% and 81.0% with the same code and settings.
