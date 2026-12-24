@@ -4,7 +4,8 @@ Raw logs behind the numbers in the docs. [experiments/run_all.sh](../experiments
 commit c33df40, torch 2.10.0 (CUDA 12.8), transformers 5.4.0 and Python 3.13 on Windows 11, on an RTX 4060 Laptop GPU
 with 8 GB (80 W). Two files were written later and copied into that version for their runs: `staff_env.py` and the `Text`
 classes of `experiments/fewshot.py`. In that version the calculator was the default environment. The later changes of
-`nanoagentrl.py` are error messages, names and comments.
+`nanoagentrl.py` are error messages, names and comments. Checked at the end: the first three steps of `sql-seed0` with the
+current code give the same evaluation and the same mean rewards.
 
 | file | what it is |
 |---|---|
