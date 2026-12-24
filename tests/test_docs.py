@@ -110,7 +110,8 @@ def test_every_result_has_a_command():
     for file in (ROOT / "results").glob("*.*"):
         trained = file.suffix == ".csv" or file.name.startswith("train-")
         run = ("train" if trained else "evaluate", file.stem.removeprefix("train-"))
-        assert run in known or file.stem in [*scripts, "README"], file.name
+        written = file.name in text or file.stem in [*scripts, "README"]
+        assert run in known or written, file.name
 
 
 def fix() -> int:

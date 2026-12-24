@@ -153,7 +153,8 @@ recording a CUDA graph raises another kind of error than an allocation. Now both
 ## 10. One seed stopped exploring
 
 **Symptom.** Same code, same settings, another seed. Seed 0 ended at 82.6%, seed 1 at 62.8%. In the test there are 102 questions like
-"Which book has the highest number of pages?" and "Which book has the most loans?". Seed 0 solves 80 of them, seed 1 none.
+"Which book has the highest number of pages?" and "Which book has the most loans?". Seed 0 solves 80 of them, seed 1 none. (Seed 2, run
+later, ended at 81.0% and solves 83.)
 
 **Diagnosis.** We sampled 16 attempts at each of 32 training questions of both kinds, the way training does it
 ([exploration.py](../experiments/exploration.py), [output](../results/exploration.txt)):

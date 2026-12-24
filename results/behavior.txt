@@ -48,3 +48,13 @@ sql-seed1: 314 of 500 solved
   without a source          0 episodes
   length                  347 characters per episode
 
+sql-seed2: 405 of 500 solved
+  one query               419 episodes, 394 solved
+  the same query twice     47 episodes, 5 solved
+  an error on the way      41 episodes, 7 solved
+  dates like 2024-03-17    18 episodes, 18 solved
+  dates like 17/03/2024    15 episodes, 0 solved
+  dates like 20240317      20 episodes, 0 solved
+  without a source          0 episodes
+  length                  374 characters per episode
+

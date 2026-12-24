@@ -18,6 +18,7 @@ classes of `experiments/fewshot.py`. In that version the calculator was the defa
 | `train-*.txt` | what the training runs printed, with the score for every kind of question |
 | `bench.txt`, `commit.txt`, `exploration.txt`, `lr_probe.txt`, `prompts.txt`, `retokenize.txt` | output of the scripts with these names in [experiments/](../experiments) |
 | [`transcripts.md`](transcripts.md) | whole episodes before and after training, one task for every kind of question |
+| `invented-tool-output.txt` | four test episodes of `ab-tools-seed1`, which was trained on tool output and now makes it up |
 | `behavior.txt` | how often the model repeats a query, reads an error, handles a date format, counted in all transcripts |
 
 Columns of the csv files: `minutes` counts everything after the model is loaded, also the evaluations. `eval` is the success
@@ -33,7 +34,8 @@ PowerShell gave 11.2 GB, the share of RAM plus page file that Windows had set as
 
 The three `sql-seed*` runs were stopped after step 60, scored on 500 tasks as the reference for the ablations, and then
 continued with `--resume` to step 200. Seed 0 also stopped by itself in steps 80 and 102, because the page file of Windows was
-full ([what-went-wrong.md](../docs/what-went-wrong.md)). All other runs were not interrupted. A resumed run repeats the steps
+full ([what-went-wrong.md](../docs/what-went-wrong.md)). A reboot cut `ab-16x4-seed1` off in step 10; it has no checkpoint that
+early, so it was started again from the beginning. No other run was interrupted. A resumed run repeats the steps
 after its last checkpoint, so some steps appear twice in the csv files, and the last row counts.
 
 Stopping does not change a run. Everything random in a step comes from the seed and the number of the step, and a test

@@ -79,6 +79,7 @@ python experiments/exploration.py runs/sql-seed{0,1}/last.pt | tee results/explo
 [[ $(uname) == MINGW* ]] && python experiments/commit.py | tee results/commit.txt
 
 # What the README shows
+sed -n '/held-out, step 60/,$p' runs/ab-tools-seed1/samples.txt > results/invented-tool-output.txt
 python experiments/transcripts.py runs/untrained/eval.txt runs/sql-seed0/eval.txt
 python experiments/behavior.py runs/{untrained,text2,thinking,sql-seed{0,1,2}}/eval.txt \
   | tee results/behavior.txt
