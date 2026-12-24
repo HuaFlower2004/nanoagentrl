@@ -2,7 +2,7 @@
 
 ```bash
 uv venv && uv pip install -e ".[dev]"      # or: python -m venv .venv && pip install -e ".[dev]"
-pytest                                     # CPU, no network, under a minute
+pytest                                     # CPU, no network, one to two minutes
 ruff check . && ruff format .
 python nanoagentrl.py --smoke              # the whole training loop on a tiny random model
 ```
