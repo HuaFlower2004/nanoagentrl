@@ -77,7 +77,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 | [548-578](nanoagentrl.py#L548-L578) | Evaluation | 正确率和区间，保存对话 |
 | [581-771](nanoagentrl.py#L581-L771) | Training loop | 日志、checkpoint、断点续跑、命令行 |
 
-环境各自放在单独的文件里：快速上手用的 [staff_env.py](staff_env.py)，还有 [sql_env.py](sql_env.py) 和 [calculator.py](calculator.py)。自己写一个大约 30 行，[做法在这里](docs/your-own-environment.zh-CN.md)。
+环境各自放在单独的文件里：快速上手用的 [staff_env.py](staff_env.py)，还有 [sql_env.py](sql_env.py) 和 [calculator.py](calculator.py)。自己写一个大约 40 行，[做法在这里](docs/your-own-environment.zh-CN.md)。
 
 其余的看文档：
 

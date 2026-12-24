@@ -90,7 +90,7 @@ engine behind it.
 | [581-771](nanoagentrl.py#L581-L771) | Training loop | logging, checkpoints, resuming, the command line |
 
 Environments live in their own files: [staff_env.py](staff_env.py) for the quick start, [sql_env.py](sql_env.py), and
-[calculator.py](calculator.py). Your own takes about 30 lines, [here is how](docs/your-own-environment.md).
+[calculator.py](calculator.py). Your own takes about 40 lines, [here is how](docs/your-own-environment.md).
 
 The docs explain the rest:
 
