@@ -111,7 +111,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 
 ## 结果
 
-这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 7 小时。日志在 [results/](results)。
+这一页所有训练的命令都在 [experiments/run_all.sh](experiments/run_all.sh)，在笔记本 RTX 4060 上总共约 6 小时。日志在 [results/](results)。
 
 ### 训练前后
 
@@ -147,7 +147,8 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 | 参照：8 道题 × 8 次尝试，rank 8 | 73.4% | 54.2% | 72.8% |
 | 工具输出也算进 loss | 49.4% | 1.0% |  |
 | 不用 baseline | 65.6% | 59.8% |  |
-| 16 道题 × 4 次尝试 | 72.2% |  |  |
+| 16 道题 × 4 次尝试 | 72.2% | 63.0% |  |
+| LoRA rank 2 | 62.6% | 64.0% |  |
 
 每次训练 60 步，大约一刻钟，都用同样的 500 道题打分。请在同一列里比较。参照组自己就从 54% 到 73% 不等，所以这里只看得出很大的差别。
 
@@ -164,7 +165,7 @@ Which movie has the highest running time in minutes?  （哪部电影片长最�
 
 （以上全是模型自己写的，数据库里根本没有这张表。有删节。）
 
-**用不用 baseline，60 步里看不出差别**：不用时种子 0 低一些，种子 1 高一些。理论上它的作用是减小噪声，但光凭这两个种子，既不能证实也不能否定。
+**另外三项都落在参照组的波动范围里。** 去掉 baseline、rank 降到 2、改成 16 道题各 4 次，都是种子 0 比参照低，种子 1 比参照高。理论上 baseline 能减小噪声，但光凭两个种子，既不能证实也不能否定，也看不出 rank 8 是不是必要。
 
 ![消融实验](docs/assets/ablations.png)
 

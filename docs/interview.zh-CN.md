@@ -62,7 +62,7 @@ advantage 全是 0，没有梯度。代码里跳过它们的反向传播，但�
 
 $B$ 初始化为 0，训练才是从原模型出发。$A$、$B$ 用 float32，否则小的更新会被 bf16 舍掉。$A$ 的大小决定了 $B$ 变一点，输出变多少。
 
-代码：[`class LoRA`](../nanoagentrl.py#L220)。实测：$A$ 大了 20 倍，走一步策略就废了（[踩过的坑](what-went-wrong.zh-CN.md)）。{{AB_RANK_TEXT_ZH}}
+代码：[`class LoRA`](../nanoagentrl.py#L220)。实测：$A$ 大了 20 倍，走一步策略就废了（[踩过的坑](what-went-wrong.zh-CN.md)）。秩的影响没那么大：60 步之后，rank 2 的两个种子是 62.6% 和 64.0%，rank 8 是 73.4% 和 54.2%，分不出高下。
 
 ### 11. 学习率怎么定？
 

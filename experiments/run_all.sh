@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every run behind the numbers in the README, in order. About five hours on a laptop RTX 4060.
+# Every run behind the numbers in the README, in order. About six hours on a laptop RTX 4060.
 # Logs and scores go to results/, checkpoints and transcripts to runs/.
 set -euo pipefail
 cd "$(dirname "$0")/.."

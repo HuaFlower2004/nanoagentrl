@@ -1,0 +1,68 @@
+$ python nanoagentrl.py --out runs/ab-rank2-seed0 --env sql_env:SQL --seed 0 --steps 60 --eval_every 60 --rank 2 --alpha 4
+
+Qwen/Qwen3-0.6B on cuda, 1.26M trainable parameters, environment sql_env:SQL
+held-out tasks solved: 33/128 = 25.8%, 95% interval 19.0% to 34.0%
+  average 3/12  busiest 0/10  count 2/17  largest 1/18  maximum 10/10  missing 7/16  month 0/10  never 0/9  rows 9/14  total 1/12
+step    0  minutes 0.547  reward 0.328  turns 3.02  tokens 62.5  entropy 0.24  grad_norm 0.0833  rollout_s 10.8  update_s 8.19  peak_gb 6.35
+step    1  minutes 0.852  reward 0.203  turns 3.11  tokens 79.1  entropy 0.326  grad_norm 0.0692  rollout_s 11.1  update_s 7.08  peak_gb 6.35
+step    2  minutes 1.11  reward 0.297  turns 3  tokens 61.1  entropy 0.28  grad_norm 0.052  rollout_s 10.3  update_s 5.02  peak_gb 6.35
+step    3  minutes 1.27  reward 0.234  turns 3  tokens 54  entropy 0.15  grad_norm 0.0365  rollout_s 7.51  update_s 2.2  peak_gb 6.35
+step    4  minutes 1.51  reward 0.203  turns 3.14  tokens 81.9  entropy 0.304  grad_norm 0.0347  rollout_s 12  update_s 2.26  peak_gb 6.35
+step    5  minutes 1.73  reward 0.188  turns 2.97  tokens 63.9  entropy 0.172  grad_norm 0.0438  rollout_s 9.44  update_s 3.54  peak_gb 6.35
+step    6  minutes 1.92  reward 0.219  turns 3.14  tokens 69.9  entropy 0.0548  grad_norm 0.0204  rollout_s 10.2  update_s 1.16  peak_gb 6.35
+step    7  minutes 2.17  reward 0.141  turns 3.03  tokens 68  entropy 0.225  grad_norm 0.0494  rollout_s 10.2  update_s 4.64  peak_gb 6.35
+step    8  minutes 2.41  reward 0.266  turns 2.97  tokens 66.4  entropy 0.179  grad_norm 0.0625  rollout_s 10.7  update_s 3.43  peak_gb 6.35
+step    9  minutes 2.62  reward 0.219  turns 3.12  tokens 72.1  entropy 0.109  grad_norm 0.0441  rollout_s 9.35  update_s 3.49  peak_gb 6.35
+step   10  minutes 2.92  reward 0.281  turns 3.03  tokens 65.3  entropy 0.205  grad_norm 0.0693  rollout_s 12.2  update_s 5.81  peak_gb 6.35
+step   11  minutes 3.18  reward 0.359  turns 2.91  tokens 64.2  entropy 0.275  grad_norm 0.0583  rollout_s 10.7  update_s 4.68  peak_gb 6.35
+step   12  minutes 3.42  reward 0.203  turns 3  tokens 70  entropy 0.231  grad_norm 0.0568  rollout_s 10.2  update_s 4.3  peak_gb 6.35
+step   13  minutes 3.66  reward 0.359  turns 3.11  tokens 69.2  entropy 0.21  grad_norm 0.0648  rollout_s 9.28  update_s 4.62  peak_gb 6.35
+step   14  minutes 3.91  reward 0.391  turns 2.97  tokens 66.3  entropy 0.264  grad_norm 0.1  rollout_s 10.2  update_s 4.84  peak_gb 6.35
+step   15  minutes 4.17  reward 0.297  turns 3.03  tokens 81.3  entropy 0.213  grad_norm 0.0363  rollout_s 10.9  update_s 4.58  peak_gb 6.35
+step   16  minutes 4.43  reward 0.203  turns 2.94  tokens 72.7  entropy 0.373  grad_norm 0.0895  rollout_s 10.6  update_s 4.75  peak_gb 6.35
+step   17  minutes 4.62  reward 0.453  turns 3.16  tokens 64.5  entropy 0.285  grad_norm 0.0632  rollout_s 9.72  update_s 2.06  peak_gb 6.35
+step   18  minutes 4.83  reward 0.484  turns 2.98  tokens 56  entropy 0.114  grad_norm 0.0438  rollout_s 8.18  update_s 4.29  peak_gb 6.35
+step   19  minutes 5.07  reward 0.359  turns 2.97  tokens 70.4  entropy 0.21  grad_norm 0.0679  rollout_s 9.55  update_s 4.57  peak_gb 6.35
+step   20  minutes 5.36  reward 0.484  turns 3.05  tokens 69.6  entropy 0.156  grad_norm 0.0687  rollout_s 9.68  update_s 7.55  peak_gb 6.35
+step   21  minutes 5.59  reward 0.297  turns 3.2  tokens 66.4  entropy 0.228  grad_norm 0.0265  rollout_s 9.79  update_s 3.71  peak_gb 6.35
+step   22  minutes 5.83  reward 0.297  turns 3.05  tokens 63.3  entropy 0.159  grad_norm 0.067  rollout_s 9.76  update_s 4.41  peak_gb 6.35
+step   23  minutes 6.1  reward 0.172  turns 3.44  tokens 88.2  entropy 0.224  grad_norm 0.0527  rollout_s 9.45  update_s 6.57  peak_gb 6.35
+step   24  minutes 6.33  reward 0.516  turns 3.19  tokens 72.2  entropy 0.241  grad_norm 0.0487  rollout_s 9.44  update_s 4.39  peak_gb 6.41
+step   25  minutes 6.58  reward 0.469  turns 3.44  tokens 82.3  entropy 0.272  grad_norm 0.0619  rollout_s 10.4  update_s 4.55  peak_gb 6.41
+step   26  minutes 6.72  reward 0.547  turns 3.02  tokens 52.9  entropy 0.12  grad_norm 0.125  rollout_s 6.41  update_s 2.25  peak_gb 6.41
+step   27  minutes 6.96  reward 0.281  turns 3.25  tokens 73  entropy 0.275  grad_norm 0.0317  rollout_s 10.5  update_s 3.83  peak_gb 6.41
+step   28  minutes 7.19  reward 0.594  turns 3.09  tokens 63.2  entropy 0.0898  grad_norm 0.0848  rollout_s 9  update_s 4.34  peak_gb 6.41
+step   29  minutes 7.41  reward 0.391  turns 3.48  tokens 78.1  entropy 0.149  grad_norm 0.0727  rollout_s 9.98  update_s 3.33  peak_gb 6.41
+step   30  minutes 7.67  reward 0.156  turns 3.41  tokens 94.9  entropy 0.193  grad_norm 0.0514  rollout_s 10.7  update_s 5.12  peak_gb 6.41
+step   31  minutes 7.94  reward 0.281  turns 3.28  tokens 74.6  entropy 0.223  grad_norm 0.0594  rollout_s 10.5  update_s 5.22  peak_gb 6.41
+step   32  minutes 8.26  reward 0.469  turns 3.5  tokens 85.1  entropy 0.146  grad_norm 0.0594  rollout_s 10.3  update_s 8.63  peak_gb 6.41
+step   33  minutes 8.47  reward 0.719  turns 3.16  tokens 61.9  entropy 0.122  grad_norm 0.038  rollout_s 9.76  update_s 3.32  peak_gb 6.41
+step   34  minutes 8.7  reward 0.375  turns 3.25  tokens 82.3  entropy 0.214  grad_norm 0.0321  rollout_s 10  update_s 3.54  peak_gb 6.41
+step   35  minutes 8.9  reward 0.578  turns 3.03  tokens 69.3  entropy 0.0963  grad_norm 0.0281  rollout_s 8.43  update_s 3.62  peak_gb 6.41
+step   36  minutes 9.14  reward 0.641  turns 3.33  tokens 86.8  entropy 0.326  grad_norm 0.0642  rollout_s 9.55  update_s 4.56  peak_gb 6.41
+step   37  minutes 9.35  reward 0.734  turns 3.02  tokens 63.4  entropy 0.123  grad_norm 0.0477  rollout_s 7.88  update_s 4.44  peak_gb 6.41
+step   38  minutes 9.59  reward 0.562  turns 3.09  tokens 79.5  entropy 0.159  grad_norm 0.0586  rollout_s 10.1  update_s 4.43  peak_gb 6.41
+step   39  minutes 9.78  reward 0.484  turns 3.25  tokens 79.2  entropy 0.137  grad_norm 0.0324  rollout_s 9.24  update_s 2.11  peak_gb 6.41
+step   40  minutes 10.1  reward 0.453  turns 3.08  tokens 81  entropy 0.212  grad_norm 0.0875  rollout_s 9.65  update_s 5.96  peak_gb 6.41
+step   41  minutes 10.2  reward 0.391  turns 3.28  tokens 75.3  entropy 0.202  grad_norm 0.0199  rollout_s 9.47  update_s 1.23  peak_gb 6.41
+step   42  minutes 10.5  reward 0.344  turns 3.36  tokens 96.2  entropy 0.271  grad_norm 0.0395  rollout_s 10.2  update_s 3.57  peak_gb 6.41
+step   43  minutes 10.7  reward 0.484  turns 3.09  tokens 85.7  entropy 0.196  grad_norm 0.0614  rollout_s 9.33  update_s 4.8  peak_gb 6.41
+step   44  minutes 11  reward 0.531  turns 3.2  tokens 84.7  entropy 0.222  grad_norm 0.0994  rollout_s 10.6  update_s 4.86  peak_gb 6.41
+step   45  minutes 11.1  reward 0.609  turns 3.08  tokens 66.3  entropy 0.0862  grad_norm 0.0192  rollout_s 8.38  update_s 1.15  peak_gb 6.41
+step   46  minutes 11.3  reward 0.422  turns 3.23  tokens 86.9  entropy 0.119  grad_norm 0.0556  rollout_s 9.93  update_s 3.67  peak_gb 6.41
+step   47  minutes 11.6  reward 0.422  turns 3.02  tokens 62.9  entropy 0.225  grad_norm 0.0875  rollout_s 7.84  update_s 5.06  peak_gb 6.41
+step   48  minutes 11.8  reward 0.328  turns 3.17  tokens 85.2  entropy 0.146  grad_norm 0.0498  rollout_s 10.6  update_s 5.98  peak_gb 6.41
+step   49  minutes 12.1  reward 0.547  turns 3.23  tokens 82.1  entropy 0.175  grad_norm 0.0553  rollout_s 10.1  update_s 3.5  peak_gb 6.41
+step   50  minutes 12.3  reward 0.453  turns 3.17  tokens 82  entropy 0.0606  grad_norm 0.0357  rollout_s 9.88  update_s 2.36  peak_gb 6.41
+step   51  minutes 12.5  reward 0.438  turns 3.28  tokens 85.5  entropy 0.195  grad_norm 0.0982  rollout_s 9.91  update_s 6.19  peak_gb 6.41
+step   52  minutes 12.8  reward 0.516  turns 3.3  tokens 76.6  entropy 0.0796  grad_norm 0.0547  rollout_s 9.56  update_s 5.8  peak_gb 6.41
+step   53  minutes 13.1  reward 0.5  turns 3.44  tokens 89.8  entropy 0.0755  grad_norm 0.0844  rollout_s 10.3  update_s 5.76  peak_gb 6.41
+step   54  minutes 13.3  reward 0.516  turns 3.03  tokens 71.4  entropy 0.124  grad_norm 0.0918  rollout_s 7.98  update_s 6.14  peak_gb 6.41
+step   55  minutes 13.5  reward 0.734  turns 3.33  tokens 81  entropy 0.0743  grad_norm 0.0304  rollout_s 10.1  update_s 2.26  peak_gb 6.41
+step   56  minutes 13.7  reward 0.516  turns 3.19  tokens 70  entropy 0.172  grad_norm 0.0217  rollout_s 9.51  update_s 2.2  peak_gb 6.41
+step   57  minutes 14  reward 0.5  turns 3.34  tokens 84.9  entropy 0.104  grad_norm 0.067  rollout_s 10.7  update_s 3.47  peak_gb 6.41
+step   58  minutes 14.2  reward 0.609  turns 3.19  tokens 77  entropy 0.0695  grad_norm 0.0423  rollout_s 10.9  update_s 2.35  peak_gb 6.41
+step   59  minutes 14.5  reward 0.656  turns 3.47  tokens 92  entropy 0.124  grad_norm 0.0722  rollout_s 10.4  update_s 6.02  peak_gb 6.41
+held-out tasks solved: 79/128 = 61.7%, 95% interval 53.1% to 69.7%
+  average 10/12  busiest 1/10  count 12/17  largest 16/18  maximum 10/10  missing 13/16  month 3/10  never 0/9  rows 11/14  total 3/12
+step   60  minutes 14.8  peak_gb 6.41

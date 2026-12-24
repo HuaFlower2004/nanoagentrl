@@ -96,7 +96,8 @@ $B$ starts at zero so that training starts at the original model. $A$ and $B$ ar
 would round small updates away. The size of $A$ sets how much an update of $B$ changes the output.
 
 Code: [`class LoRA`](../nanoagentrl.py#L220). Measured: with entries of $A$ 20 times too large, the policy
-was dead after one step ([what-went-wrong.md](what-went-wrong.md)). {{AB_RANK_TEXT}}
+was dead after one step ([what-went-wrong.md](what-went-wrong.md)). The rank matters less: after 60 steps
+two seeds with rank 2 reached 62.6% and 64.0%, with rank 8 73.4% and 54.2%, which is no clear difference.
 
 ### 11. How do you choose the learning rate?
 

@@ -99,8 +99,8 @@ def ablation_chart(results: Path, out: Path) -> None:
     fig, ax = figure(
         1.4 + 0.42 * len(rows),
         "One change at a time, 60 training steps",
-        "Held-out tasks solved (500 tasks). Small dots are single seeds, the band is the range of "
-        "the reference",
+        "Held-out tasks solved (500 tasks). Large dots are means, small ones single seeds, "
+        "the band is the range of the reference",
         left=0.37,
     )
     ax.axvspan(min(rows[0][1]), max(rows[0][1]), color="#e9f2fd", lw=0, zorder=0)
@@ -108,10 +108,10 @@ def ablation_chart(results: Path, out: Path) -> None:
         color = BLUE if y == 0 else GRAY
         ax.plot(found, [y] * len(found), "o", color=color, ms=5, alpha=0.45, lw=0)
         ax.plot(mean(found), y, "o", color=color, ms=9, mec="white", mew=1.5, zorder=3)
-        note(ax, percent(mean(found)), (max(found), y), (12, 0))
+        note(ax, percent(mean(found)), (mean(found), y), (0, 13), ha="center")
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.tick_params(axis="y", labelcolor=INK)
-    ax.invert_yaxis()
+    ax.set_ylim(len(rows) - 0.6, -0.7)
     ax.xaxis.set_major_formatter(percent)
     ax.set_xlim(0, 1)
     ax.grid(axis="x", color=GRID, lw=0.8)

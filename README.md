@@ -131,7 +131,7 @@ implementation, and a resumed run ends in the same state as one that never stopp
 
 ## Results
 
-[experiments/run_all.sh](experiments/run_all.sh) has the command of every run on this page, about 7 hours on a
+[experiments/run_all.sh](experiments/run_all.sh) has the command of every run on this page, about 6 hours on a
 laptop RTX 4060. The logs are in [results/](results).
 
 ### Before and after
@@ -179,7 +179,8 @@ questions, and if all attempts fail there is nothing to learn from ([details](do
 | reference: 8 questions x 8 attempts, rank 8 | 73.4% | 54.2% | 72.8% |
 | tool output counted in the loss | 49.4% | 1.0% |  |
 | no baseline | 65.6% | 59.8% |  |
-| 16 questions x 4 attempts | 72.2% |  |  |
+| 16 questions x 4 attempts | 72.2% | 63.0% |  |
+| LoRA rank 2 | 62.6% | 64.0% |  |
 
 Every run has 60 steps, about a quarter of an hour, and is scored on the same 500 tasks. Compare within a column. The reference
 alone ranges from 54% to 73%, so only large effects can be seen here.
@@ -199,8 +200,9 @@ Which movie has the highest running time in minutes?
 
 (All of this is written by the model. The table does not exist. Shortened.)
 
-**The baseline makes no visible difference** in 60 steps: without it, seed 0 is lower and seed 1 is higher. In theory it reduces noise.
-These two seeds can neither confirm nor refute that.
+**The other three stay within the range of the reference.** Without a baseline, with rank 2 or with 16 questions of 4 attempts, seed 0 is
+lower than the reference and seed 1 is higher. In theory the baseline reduces noise. Two seeds can neither confirm nor refute
+that, and they do not show that rank 8 is needed.
 
 ![Ablations](docs/assets/ablations.png)
 
