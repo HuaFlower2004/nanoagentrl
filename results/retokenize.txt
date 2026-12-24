@@ -1,0 +1,9 @@
+$ python experiments/retokenize.py
+
+Qwen/Qwen3-0.6B on cuda, 5.05M trainable parameters, environment calculator:Calculator
+248 finished episodes, 750 sampled turns, 14964 sampled tokens
+turns that decode + encode changes: 24 = 3.20%
+episodes that the chat template changes: 248 = 100.0%
+turns whose tokens are not in the rendered conversation: 24
+training on sampled tokens     |log-prob - log-prob in the rollout|: mean 0.0087, over 0.1: 2.4%, over 1: 0.00%, max 0.8
+training on rendered messages  |log-prob - log-prob in the rollout|: mean 0.7488, over 0.1: 18.1%, over 1: 7.18%, max 33.0
