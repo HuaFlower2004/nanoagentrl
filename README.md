@@ -53,7 +53,18 @@ python nanoagentrl.py --smoke
 This needs no GPU and no download. A random tiny model learns a toy task in about half a minute, with the same code
 that trains Qwen3.
 
-With an NVIDIA GPU with 8 GB you can train the real model. The first run downloads 1.5 GB of weights:
+To see what the training is good for, take the weights of our seed 0 (20 MB). This works without a GPU too. It downloads
+Qwen3-0.6B (1.5 GB) and then needs about a minute for 8 questions:
+
+```bash
+curl -LO https://github.com/HuaFlower2004/nanoagentrl/releases/download/v0.1.0/sql-seed0.pt
+python nanoagentrl.py --eval_only --load sql-seed0.pt --eval_n 8
+```
+
+It prints the score and the file with all transcripts. Here it solved 8 of 8. The untrained model (`--env sql_env:SQL` instead of
+`--load sql-seed0.pt`) solved 1.
+
+With an NVIDIA GPU with 8 GB you can train it yourself:
 
 ```bash
 python nanoagentrl.py --steps 60          # 9 minutes: learn to chain two tools

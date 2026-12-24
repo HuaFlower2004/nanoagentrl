@@ -48,7 +48,16 @@ python nanoagentrl.py --smoke
 
 这一步不需要显卡，也不下载任何东西：一个随机初始化的小模型，用训练 Qwen3 的同一份代码，大约半分钟学会一个玩具任务。
 
-有 8 GB 显存的 NVIDIA 显卡，就可以训练真正的模型。第一次运行会下载 1.5 GB 权重：
+想先看看训练的效果，可以直接用我们种子 0 训练好的权重（20 MB），没有显卡也行。它会下载 Qwen3-0.6B（1.5 GB），然后花大约一分钟做 8 道题：
+
+```bash
+curl -LO https://github.com/HuaFlower2004/nanoagentrl/releases/download/v0.1.0/sql-seed0.pt
+python nanoagentrl.py --eval_only --load sql-seed0.pt --eval_n 8
+```
+
+运行完会打印成绩，以及全部对话存在哪个文件里。我们这里 8 道全对；没训练过的模型（把 `--load sql-seed0.pt` 换成 `--env sql_env:SQL`）只对了 1 道。
+
+有 8 GB 显存的 NVIDIA 显卡，就可以自己训练：
 
 ```bash
 python nanoagentrl.py --steps 60          # 9 分钟：学会把两个工具串起来用
