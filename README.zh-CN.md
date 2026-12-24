@@ -51,14 +51,14 @@ python nanoagentrl.py --smoke
 有 8 GB 显存的 NVIDIA 显卡，就可以训练真正的模型。第一次运行会下载 1.5 GB 权重：
 
 ```bash
-python nanoagentrl.py --steps 30          # 5 分钟：学会把两个工具串起来用
+python nanoagentrl.py --steps 60          # 9 分钟：学会把两个工具串起来用
 python nanoagentrl.py --env sql_env:SQL   # 46 分钟：图里的一条曲线
 python nanoagentrl.py --eval_only --load runs/sql/last.pt
 ```
 
 Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://pytorch.org/get-started/locally/) 查好安装命令。
 
-5 分钟的那次训练，问的是“Ada 的经理的经理在哪个房间？”这类问题。没训练过的模型会把所有查询一次发出去，那时它还不知道第二次该查谁，所以只会做不涉及经理的题：128 道里对 35 道。30 步之后，它学会了一个人一个人往上查，128 道全对，而且测试用的人名在训练里从没出现过（[输出](results/train-staff.txt)）。
+9 分钟的那次训练，问的是“Ada 的经理的经理在哪个房间？”这类问题。没训练过的模型会把所有查询一次发出去，那时它还不知道第二次该查谁，所以只会做不涉及经理的题：128 道里对 35 道。60 步之后，它学会了一个人一个人往上查，128 道全对，而且测试用的人名在训练里从没出现过。这个训练我们跑了两次：第一次 30 步就全对了，第二次 30 步时是 101 道（[输出](results/train-staff.txt)，[第二次](results/train-staff-again.txt)）。
 
 如果只想要命令行工具，`pip install git+https://github.com/HuaFlower2004/nanoagentrl` 会装好 `nanoagentrl` 命令。不过这个仓库的重点是那个文件本身。
 
@@ -107,7 +107,7 @@ Windows 上 pip 装到的 torch 不带 CUDA，请先到 [pytorch.org](https://py
 - **baseline 按组算。** 只和同一道题的其他尝试比：[`def advantages`](nanoagentrl.py#L448)。
 - **loss 除以整步的 token 数。** 这样为了省显存而切分批次，不会改变梯度：[`loss = -gain.sum() / n_tokens`](nanoagentrl.py#L523)。
 
-这些性质都有测试，在 CPU 上用一个随机的两层模型就能跑：采样时和更新时的 log-prob 相等；整批采样和逐个采样得到相同的 token；梯度和最朴素的实现一致；中断后接着跑，和一直没停的状态完全相同。
+这些性质都有测试，在 CPU 上用一个随机的两层模型就能跑：采样时和更新时的 log-prob 相等；整批采样和逐个采样得到相同的 token；梯度和最朴素的实现一致；中断后接着跑，和一直没停的状态完全相同。换到 GPU 上，这只在舍入误差之内成立；即使种子相同，两次训练也不会一模一样。
 
 ## 结果
 

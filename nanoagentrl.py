@@ -2,7 +2,7 @@
 nanoagentrl: train a small LLM to use tools with reinforcement learning, in one file.
 
     python nanoagentrl.py --smoke                              CPU, random tiny model, 30 seconds
-    python nanoagentrl.py --steps 30                           Qwen3-0.6B learns to chain tool calls
+    python nanoagentrl.py --steps 60                           Qwen3-0.6B learns to chain tool calls
     python nanoagentrl.py --env sql_env:SQL                    Qwen3-0.6B learns to query databases
     python nanoagentrl.py --eval_only --load runs/sql/last.pt  success rate on held-out tasks
 

@@ -74,6 +74,9 @@ occurred in training. Chains of three appear only after chains of two work
 | 20 | 3.6 | 35/35 | 34/34 | 32/32 | 19/27 |
 | 30 | 5.2 | 35/35 | 34/34 | 32/32 | 27/27 |
 
+A second run with the same seed learned the chains of three later, between step 40 and step 60
+([output](../results/train-staff-again.txt)).
+
 ## Before you train
 
 **Read the transcripts of the untrained model.** `--eval_only` writes all of them to `eval.txt`. They show

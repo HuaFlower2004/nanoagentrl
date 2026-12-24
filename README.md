@@ -56,7 +56,7 @@ that trains Qwen3.
 With an NVIDIA GPU with 8 GB you can train the real model. The first run downloads 1.5 GB of weights:
 
 ```bash
-python nanoagentrl.py --steps 30          # 5 minutes: learn to chain two tools
+python nanoagentrl.py --steps 60          # 9 minutes: learn to chain two tools
 python nanoagentrl.py --env sql_env:SQL   # 46 minutes: one curve of the figure
 python nanoagentrl.py --eval_only --load runs/sql/last.pt
 ```
@@ -64,10 +64,11 @@ python nanoagentrl.py --eval_only --load runs/sql/last.pt
 On Windows, pip installs a torch without CUDA. Get the right command from
 [pytorch.org](https://pytorch.org/get-started/locally/) first.
 
-The 5-minute run asks questions like "What is the room of the manager of the manager of Ada?". The untrained model
+The 9-minute run asks questions like "What is the room of the manager of the manager of Ada?". The untrained model
 sends all lookups at once, before it knows whom the second one is about, and solves only the questions without a
-manager: 35 of 128. After 30 steps it looks up one person after the other and solves 128 of 128, with names it has not
-seen in training ([output](results/train-staff.txt)).
+manager: 35 of 128. After 60 steps it looks up one person after the other and solves 128 of 128, with names it has not
+seen in training. We ran this twice. The first run was done after 30 steps, the second one stood at 101 then
+([output](results/train-staff.txt), [second run](results/train-staff-again.txt)).
 
 If you only want the command, `pip install git+https://github.com/HuaFlower2004/nanoagentrl` installs it as
 `nanoagentrl`. But the point of this repo is the file.
@@ -127,7 +128,8 @@ The parts that are easy to get wrong, and where they are:
 
 The tests check this on a CPU with a random two-layer model. Among other things: the log-probs of the rollout equal
 those of the update, a batch gives the same tokens as single episodes, the gradient equals that of a naive
-implementation, and a resumed run ends in the same state as one that never stopped.
+implementation, and a resumed run ends in the same state as one that never stopped. On a GPU this holds only up to rounding,
+and a run there does not repeat exactly, not even with the same seed.
 
 ## Results
 

@@ -13,7 +13,7 @@ current code give the same evaluation and the same mean rewards.
 | `sql-seed0.txt` ... `sql-seed2.txt` | their final score on 500 held-out tasks |
 | `untrained.txt`, `text*.txt`, `fewshot*.txt`, `thinking.txt` | the untrained model on the same tasks: as it is, with 1, 2 or 4 solved examples in the system prompt, with the same examples as earlier turns, with thinking switched on |
 | `ab-*.csv`, `ab-*.txt` | ablations, 60 steps each. `ab-reference-*` are the runs above after 60 steps |
-| `staff*` | the quick start, explained in [your-own-environment.md](../docs/your-own-environment.md) |
+| `staff*` | the quick start. `staff-again` is a second run with the same seed and the final code. Explained in [your-own-environment.md](../docs/your-own-environment.md) |
 | `calculator*` | 40 steps on [calculator.py](../calculator.py) |
 | `small-gpu.csv` | 4 steps with 32 rows at once instead of 64, to measure the memory |
 | `train-*.txt` | what the training runs printed, with the score for every kind of question |
@@ -36,14 +36,15 @@ PowerShell gave 11.2 GB, the share of RAM plus page file that Windows had set as
 The three `sql-seed*` runs were stopped after step 60, scored on 500 tasks as the reference for the ablations, and then
 continued with `--resume` to step 200. Seed 0 also stopped by itself in steps 80 and 102, because the page file of Windows was
 full ([what-went-wrong.md](../docs/what-went-wrong.md)). A reboot cut `ab-16x4-seed1` off in step 10; it has no checkpoint that
-early, so it was started again from the beginning. No other run was interrupted. A resumed run repeats the steps
+early, so it was started again from the beginning. `staff-again` was stopped after step 30 on purpose. No other run was interrupted. A resumed run repeats the steps
 after its last checkpoint, so some steps appear twice in the csv files, and the last row counts.
 
 Stopping does not change a run. Everything random in a step comes from the seed and the number of the step, and a test
 compares the two cases on the CPU down to the last bit. On the GPU `pilots/3-plateau.csv` shows it: that run was killed in
 step 64 and continued from its checkpoint of step 60. Steps 60 to 63 are there twice, with the same rewards (0.547, 0.750,
 0.656, 0.484). The other columns differ slightly after the first of these steps, because kernels on the GPU do not always
-round in the same order.
+round in the same order. Over more steps such differences grow. Two runs with the same command and seed are therefore not
+the same run on a GPU: compare `staff.csv` and `staff-again.csv`.
 
 ## Pilots
 

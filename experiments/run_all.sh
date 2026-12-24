@@ -67,6 +67,8 @@ evaluate calculator --load runs/calculator/last.pt
 evaluate staff-untrained --env staff_env:Staff
 train staff --env staff_env:Staff --steps 60
 evaluate staff --load runs/staff/last.pt
+train staff-again --env staff_env:Staff --steps 30
+train staff-again --resume --steps 60
 
 # The memory with half of the rows, for a GPU with 6 GB
 train small-gpu --env sql_env:SQL --rollout_batch 32 --steps 4 --eval_n 32

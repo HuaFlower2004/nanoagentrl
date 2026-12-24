@@ -167,7 +167,9 @@ $$L = -\frac{1}{N} \sum_t \min\big(\rho_t A,\ \text{clip}(\rho_t, 1 - \epsilon, 
 
 ## 10. 训练循环
 
-[`def train`](../nanoagentrl.py#L647) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L673)），所以中断后接着跑，结果和一口气跑完相同，checkpoint 里只需要 LoRA 权重、优化器状态和步数。这一点也有测试。
+[`def train`](../nanoagentrl.py#L647) 就是采样、更新、记日志，一直重复。每一步用到的随机数都由种子和步数算出来（[`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L673)），所以中断后接着跑，结果和一口气跑完相同，checkpoint 里只需要 LoRA 权重、优化器状态和步数。这一点在 CPU 上有测试。
+
+在 GPU 上，第一步能完全重复，后面就不行了：kernel 舍入的顺序不同，某个采样 token 一变，两次训练就越走越远。快速上手的训练用同一个种子跑了两次，30 步时分别做对 128 道里的 128 道和 101 道，60 步时两次都全对（[第一次](../results/train-staff.txt)，[第二次](../results/train-staff-again.txt)）。
 
 ## 大规模训练有什么不同
 

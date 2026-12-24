@@ -254,7 +254,11 @@ found a way to get the reward without doing the task.
 [`def train`](../nanoagentrl.py#L647) repeats rollout, update, log. Everything random in a step is
 derived from the seed and the number of the step ([`torch.manual_seed(cfg.seed * 1_000_003 + step)`](../nanoagentrl.py#L673)).
 So a run that was stopped and resumed gives the same result as one that was not, and the checkpoint
-only needs the LoRA weights, the optimizer state and the step. A test checks this.
+only needs the LoRA weights, the optimizer state and the step. A test checks this on the CPU.
+
+On the GPU the first step repeats exactly and the next ones do not. Kernels round in a different order, one sampled token
+changes, and the runs drift apart. The quick start, run twice with the same seed, solved 128 and 101 of 128 tasks after 30 steps, and all
+of them in both runs after 60 ([first](../results/train-staff.txt), [second](../results/train-staff-again.txt)).
 
 ## What a large trainer does differently
 
