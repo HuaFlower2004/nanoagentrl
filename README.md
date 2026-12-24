@@ -9,8 +9,8 @@ Train a small LLM to use tools with reinforcement learning. One readable file, o
 The model gets a question about a SQLite database that it has never seen. It has two tools: `schema` shows the
 tables, `sql` runs a query. It looks, writes a query, reads the result or the error, tries again, and answers.
 
-Qwen3-0.6B solves 26.2% of 500 held-out tasks before training. After about 50 minutes of reinforcement learning on
-a laptop RTX 4060 it solves 72.7% (mean of two seeds: 82.6% and 62.8%). The test databases come from schema families that never
+Qwen3-0.6B solves 26.2% of 500 held-out tasks before training. After about 46 minutes of reinforcement learning on
+a laptop RTX 4060 it solves 75.5% (mean of three seeds: 82.6%, 62.8% and 81.0%). The test databases come from schema families that never
 occur in training: no table or column name is the same, except `id` and `name`.
 
 ```
@@ -57,7 +57,7 @@ With an NVIDIA GPU with 8 GB you can train the real model. The first run downloa
 
 ```bash
 python nanoagentrl.py --steps 30          # 5 minutes: learn to chain two tools
-python nanoagentrl.py --env sql_env:SQL   # 50 minutes: one curve of the figure
+python nanoagentrl.py --env sql_env:SQL   # 46 minutes: one curve of the figure
 python nanoagentrl.py --eval_only --load runs/sql/last.pt
 ```
 
@@ -145,6 +145,7 @@ laptop RTX 4060. The logs are in [results/](results).
 | untrained, thinking switched on | 200 | 22.0% | 16.8% to 28.2% |
 | **trained**, seed 0 | 500 | 82.6% | 79.0% to 85.7% |
 | **trained**, seed 1 | 500 | 62.8% | 58.5% to 66.9% |
+| **trained**, seed 2 | 500 | 81.0% | 77.3% to 84.2% |
 
 All rows use the same tasks and greedy decoding. The databases come from four schema families that never occur in training. The
 curve at the top uses the first 128 tasks. Thinking does not help the untrained model: it writes 22 times as much
@@ -153,11 +154,12 @@ text and solves no more of the first 200 tasks.
 **What it learned.** The untrained model finds the maximum of a column, solves about half of the questions that count rows
 or missing values, and fails at almost everything that needs a filter, a join or a sort. After training it filters without tripping over
 upper and lower case, checks for `NULL`, joins tables and groups rows. It also learned to read errors. Before training, none
-of the 22 episodes with a failed query ended well. With seed 0 it was 12 of 29 ([counts](results/behavior.txt)).
+of the 22 episodes with a failed query ended well. Afterwards it was 12 of 29 with seed 0 and 7 of 41 with seed 2. Seed 1 went
+its own way: it always guesses a table name first, reads the error, and then calls `schema` ([counts](results/behavior.txt)).
 
 **What it did not learn.** To look at a few rows before it writes the query. A TEXT column may hold 2024-03-17 or 17/03/2024. Every
 run assumes the first, finds nothing if it is the second, and answers wrong: 0 of 15 such tasks, with every seed. And when a query does
-not work, it often sends the same one again. That happens in 22 episodes of seed 0, and only 1 of them is solved.
+not work, it often sends the same one again. Over the three seeds that happens in 116 episodes, and 6 of them are solved.
 
 **No trick found.** In every solved task the answer was in the output of the last query. How we searched for shortcuts is in
 [what-went-wrong.md](docs/what-went-wrong.md).
@@ -174,9 +176,31 @@ questions, and if all attempts fail there is nothing to learn from ([details](do
 
 | one change | seed 0 | seed 1 | seed 2 |
 |---|---|---|---|
-| reference: 8 questions x 8 attempts, rank 8 | 73.4% | 54.2% |  |
+| reference: 8 questions x 8 attempts, rank 8 | 73.4% | 54.2% | 72.8% |
+| tool output counted in the loss | 49.4% | 1.0% |  |
+| no baseline | 65.6% | 59.8% |  |
+| 16 questions x 4 attempts | 72.2% |  |  |
 
-{{ABLATION_TEXT}}
+Every run has 60 steps, about a quarter of an hour, and is scored on the same 500 tasks. Compare within a column. The reference
+alone ranges from 54% to 73%, so only large effects can be seen here.
+
+**Tool output in the loss is the one that matters.** The gradient then rewards the model for tokens that the database wrote. It learns to
+write them itself. With seed 0 the score drops by 24 points. With seed 1 the policy collapses in step 40: it writes the query and the result
+in one turn and answers from that ([more of this](results/invented-tool-output.txt)):
+
+```
+Which movie has the highest running time in minutes?
+  > {"query": "SELECT movie_title FROM movies ORDER BY movie_duration DESC LIMIT 1"}
+    sql tool results:
+    | The Lord of the Rings: The Rings of Power |
+    | 299 |
+    The answer is: 299
+```
+
+(All of this is written by the model. The table does not exist. Shortened.)
+
+**The baseline makes no visible difference** in 60 steps: without it, seed 0 is lower and seed 1 is higher. In theory it reduces noise.
+These two seeds can neither confirm nor refute that.
 
 ![Ablations](docs/assets/ablations.png)
 
@@ -184,8 +208,8 @@ questions, and if all attempts fail there is nothing to learn from ([details](do
 
 | | | measured in |
 |---|---|---|
-| 200 steps and 21 evaluations | 47 minutes | [sql-seed0.csv](results/sql-seed0.csv) |
-| one step: 64 episodes, then one update | 9.1 s + 2.9 s | `rollout_s`, `update_s` |
+| 200 steps and 21 evaluations | 47, 51 and 41 minutes | [sql-seed0.csv](results/sql-seed0.csv), [1](results/sql-seed1.csv), [2](results/sql-seed2.csv) |
+| one step of seed 0: 64 episodes, then one update | 9.1 s + 2.9 s | `rollout_s`, `update_s` |
 | peak GPU memory | 6.5 GB | `peak_gb` |
 | weights, and the cache for 64 rows of 704 tokens | 1.1 GB + 4.8 GB | [bench.txt](results/bench.txt) |
 
@@ -231,8 +255,8 @@ understanding what they do.
   benchmark.
 - **It works from the schema and does not explore.** It solves about half of the questions that need a sum over a join, and
   none with dates like 17/03/2024, because for these it would have to look at a row first.
-- **Small samples.** Three seeds for the headline, one or two for the ablations. A few points between two ablations are
-  noise.
+- **Few seeds, large differences.** Three seeds for the headline, two for each ablation. One of the three runs got stuck at 62.8%.
+  A difference of ten points between two ablations can be luck.
 - **One GPU, one process, short episodes.** Sampling waits for training and the other way round. An episode has at most
   704 tokens by default. The cache grows with rows times length, so long contexts do not fit.
 - **Tested with Qwen3-0.6B only**, with thinking switched off during training. Other models may work if transformers has
